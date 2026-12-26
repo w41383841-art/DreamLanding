@@ -116,6 +116,7 @@ python3 test_server.py
 
 ## 致谢与许可
 
+- 状态信封校验、语义变化判断（`ok` / `no_data` / `denied` / `unavailable`）等核心感知设计思路参考了 [`teleport-computer/perceptkit`](https://github.com/teleport-computer/perceptkit)（Apache-2.0），仅借鉴设计规范，未复制任何源代码。
 - `docs/PLATFORM_DIFFERENCES_IOS_ANDROID.md` 中提到的 Android 通知监听思路仅参考了 [`sloth-express`](https://github.com/topics/sloth-express) 的设计灵感，未复制任何源代码。
-- 本仓库中所有服务端与 iOS 代码均为独立编写，遵循 [MIT License](./LICENSE) 开源。
-- 仓库内公开展示的个人头像/Q版素材已替换为中性占位图，截图已去除位置信息。
+- 本仓库中所有服务端与 iOS 代码均为独立编写，创作者为 **Mengmengstar**，遵循 [PolyForm Noncommercial License 1.0.0](./LICENSE) 开源：**仅限非商业用途**，复用或二次分发须保留原作者署名与本许可声明。
+- 仓库内 `Assets.xcassets` 中的个人头像/Q版素材已替换为中性占位图，`docs/screenshots/` 中的展示截图已去除位置信息。

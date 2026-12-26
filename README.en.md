@@ -93,7 +93,9 @@ python3 test_server.py
 
 ---
 
-## Credits & References
+## Credits & License
 
+- Core perception envelope validation and semantic diff design (`ok` / `no_data` / `denied` / `unavailable`) references [`teleport-computer/perceptkit`](https://github.com/teleport-computer/perceptkit) (Apache-2.0) for design inspiration only (no source code copied).
 - Android notification-listener concept noted in `docs/PLATFORM_DIFFERENCES_IOS_ANDROID.md` references [`sloth-express`](https://github.com/topics/sloth-express) for design inspiration only (no source code copied).
-- All server and iOS code in this repository is standalone and licensed under the [MIT License](./LICENSE).
+- All server and iOS code in this repository is standalone, created by **Mengmengstar**, and licensed under the [PolyForm Noncommercial License 1.0.0](./LICENSE) (**non-commercial use only**; attribution and license notice required when reusing or redistributing).
+- Personal avatars/chibi assets in `Assets.xcassets` have been replaced with neutral placeholder images, and screenshots in `docs/screenshots/` have location information removed.
