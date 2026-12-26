@@ -1,0 +1,517 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		E487155266B4382F1E9A3C3B /* DreamLandingApp.swift */ = {isa = PBXBuildFile; fileRef = E105BA1205605420689DFF18 /* DreamLandingApp.swift */; };
+		BC0004588FDB4A461DBD734F /* ContentView.swift */ = {isa = PBXBuildFile; fileRef = D8281BAF5B426265E67E24BB /* ContentView.swift */; };
+		754C4057AB14061A692895F4 /* AppBranding.swift */ = {isa = PBXBuildFile; fileRef = A81010B4664E5F251421D6E7 /* AppBranding.swift */; };
+		0349F3330D3D0B843F9FB2FC /* DreamAttributes.swift */ = {isa = PBXBuildFile; fileRef = DD3111A01FDC566B54E2F709 /* DreamAttributes.swift */; };
+		B3D6F32253678BB8AD6313FB /* DreamModels.swift */ = {isa = PBXBuildFile; fileRef = 1FE78A290F22EC49F40354EA /* DreamModels.swift */; };
+		F1FB7C02A8E168B8671E43E6 /* DreamTheme.swift */ = {isa = PBXBuildFile; fileRef = D5061BDB9FC7A66D3CAF575F /* DreamTheme.swift */; };
+		A304FDA858FF451A2F924F54 /* DreamAPIClient.swift */ = {isa = PBXBuildFile; fileRef = A07F8D7CEE6A49C8FC5B4E9D /* DreamAPIClient.swift */; };
+		B045CE1E7796835539EF2739 /* DreamConfigStore.swift */ = {isa = PBXBuildFile; fileRef = 4B82B26BA85BA01E9E65EF78 /* DreamConfigStore.swift */; };
+		36C49DED6192984DB360E080 /* LiveActivityManager.swift */ = {isa = PBXBuildFile; fileRef = B4FD75487C0BA675DF4D1F08 /* LiveActivityManager.swift */; };
+		47B981E615129BC4255B2FBF /* PickupCodeParser.swift */ = {isa = PBXBuildFile; fileRef = 6F3505AE4D59CB0AF47B66E3 /* PickupCodeParser.swift */; };
+		C74DC33DC59C6DD415545917 /* ShiftOCRParser.swift */ = {isa = PBXBuildFile; fileRef = 4D0D8271C6F98BFA952A1C03 /* ShiftOCRParser.swift */; };
+		14477D84B0C35D2B3BEB8F00 /* SignalCollector.swift */ = {isa = PBXBuildFile; fileRef = 3D5D3B65A0D141DF0458EC9B /* SignalCollector.swift */; };
+		E7817A0B036B8479E4CBEE40 /* AnimatedChibiView.swift */ = {isa = PBXBuildFile; fileRef = 648D1E544D1F99C17F1A3B97 /* AnimatedChibiView.swift */; };
+		27FC637FF5AA382C6A1AC381 /* HomeView.swift */ = {isa = PBXBuildFile; fileRef = 4F27E6707EA003165C5145E5 /* HomeView.swift */; };
+		CBEDEE7B5100AAFA39221B20 /* ParcelsView.swift */ = {isa = PBXBuildFile; fileRef = 34B48AC9D7955E1852BB669C /* ParcelsView.swift */; };
+		C39409EA32FB97AE78E7FCC1 /* PeriodsView.swift */ = {isa = PBXBuildFile; fileRef = 5B1CCC304C7044470C2F6EFF /* PeriodsView.swift */; };
+		3BA1123C1914FEC4C0E306EC /* SettingsView.swift */ = {isa = PBXBuildFile; fileRef = EE5DCE921CA5476BE978E53F /* SettingsView.swift */; };
+		9F8ADD525A40D71A0855D937 /* ShiftsView.swift */ = {isa = PBXBuildFile; fileRef = E1A5E8D9A230B456D59C71FE /* ShiftsView.swift */; };
+		E07ED3C07AA1E46ACA242C2C /* SmartHomeView.swift */ = {isa = PBXBuildFile; fileRef = 49C1DCB5A5289314FA320FDD /* SmartHomeView.swift */; };
+		A43D2387A550064223CDE56F /* TodosView.swift */ = {isa = PBXBuildFile; fileRef = FD9BEF86572D7970EA31C2DD /* TodosView.swift */; };
+		46B2669B9B1A4DE432B8159E /* WeatherView.swift */ = {isa = PBXBuildFile; fileRef = 295629BA163C527B40ED04E1 /* WeatherView.swift */; };
+		7770D303F3D2808665CB4CC9 /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = 4EDF23CDDE1655D09F0FAA41 /* Assets.xcassets */; };
+		4D59F2628268BA1CED066040 /* Animations */ = {isa = PBXBuildFile; fileRef = 279E2BF9FEC64CACAF656DA6 /* Animations */; };
+		5A3A6AD28602648B3440A368 /* DreamLandingWidget.swift */ = {isa = PBXBuildFile; fileRef = 8794F86639182547F41C3ABF /* DreamLandingWidget.swift */; };
+		71C4D641C6C6E8E0A1FF972C /* AppBranding.swift */ = {isa = PBXBuildFile; fileRef = A81010B4664E5F251421D6E7 /* AppBranding.swift */; };
+		833914D10C8966A5C46E1218 /* DreamAttributes.swift */ = {isa = PBXBuildFile; fileRef = DD3111A01FDC566B54E2F709 /* DreamAttributes.swift */; };
+		16AD1A4F50A013F47D2177BD /* DreamModels.swift */ = {isa = PBXBuildFile; fileRef = 1FE78A290F22EC49F40354EA /* DreamModels.swift */; };
+		225A6C42DCC4948DA5F2F646 /* DreamTheme.swift */ = {isa = PBXBuildFile; fileRef = D5061BDB9FC7A66D3CAF575F /* DreamTheme.swift */; };
+		63EF10E02EB262565B9D92CE /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = E27817F886D0FBAC53E4395D /* Assets.xcassets */; };
+		A111BCEF839E36512DC6B93E /* DreamLandingWidgetExtension.appex */ = {isa = PBXBuildFile; fileRef = D15126A83E2C9AE78E2DDFE9 /* DreamLandingWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		EF3F9A30DCB2F39172ED6F20 /* WidgetKit.framework */ = {isa = PBXBuildFile; fileRef = 75EDAA70781BA8B8898423EB /* WidgetKit.framework */; };
+		015C2DA85066A666494B4163 /* SwiftUI.framework */ = {isa = PBXBuildFile; fileRef = B01C30760EF01D0CF36AA8D6 /* SwiftUI.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4710D73062C4BE53619390C0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6071FD99957B256C07B9AAD5 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A5131B64B6E9790F1D4C346;
+			remoteInfo = DreamLandingWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		16AC65F577646C1D757FC5FA /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A111BCEF839E36512DC6B93E /* DreamLandingWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		2BB8914FEA1EE668E92D3C12 /* DreamLanding.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DreamLanding.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D15126A83E2C9AE78E2DDFE9 /* DreamLandingWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DreamLandingWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		75EDAA70781BA8B8898423EB /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		B01C30760EF01D0CF36AA8D6 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		279E2BF9FEC64CACAF656DA6 /* Animations */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Animations; path = DreamLanding/Animations; sourceTree = "<group>"; };
+		4EDF23CDDE1655D09F0FAA41 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = DreamLanding/Assets.xcassets; sourceTree = "<group>"; };
+		D8281BAF5B426265E67E24BB /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ContentView.swift; path = DreamLanding/ContentView.swift; sourceTree = "<group>"; };
+		CB5CB1E6557D05F97020205A /* DreamLanding.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DreamLanding.entitlements; path = DreamLanding/DreamLanding.entitlements; sourceTree = "<group>"; };
+		E105BA1205605420689DFF18 /* DreamLandingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DreamLandingApp.swift; path = DreamLanding/DreamLandingApp.swift; sourceTree = "<group>"; };
+		618F5CC53928696C5442F35B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = DreamLanding/Info.plist; sourceTree = "<group>"; };
+		A81010B4664E5F251421D6E7 /* AppBranding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppBranding.swift; path = DreamLanding/Models/AppBranding.swift; sourceTree = "<group>"; };
+		DD3111A01FDC566B54E2F709 /* DreamAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DreamAttributes.swift; path = DreamLanding/Models/DreamAttributes.swift; sourceTree = "<group>"; };
+		1FE78A290F22EC49F40354EA /* DreamModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DreamModels.swift; path = DreamLanding/Models/DreamModels.swift; sourceTree = "<group>"; };
+		D5061BDB9FC7A66D3CAF575F /* DreamTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DreamTheme.swift; path = DreamLanding/Models/DreamTheme.swift; sourceTree = "<group>"; };
+		A07F8D7CEE6A49C8FC5B4E9D /* DreamAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DreamAPIClient.swift; path = DreamLanding/Services/DreamAPIClient.swift; sourceTree = "<group>"; };
+		4B82B26BA85BA01E9E65EF78 /* DreamConfigStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DreamConfigStore.swift; path = DreamLanding/Services/DreamConfigStore.swift; sourceTree = "<group>"; };
+		B4FD75487C0BA675DF4D1F08 /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveActivityManager.swift; path = DreamLanding/Services/LiveActivityManager.swift; sourceTree = "<group>"; };
+		6F3505AE4D59CB0AF47B66E3 /* PickupCodeParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PickupCodeParser.swift; path = DreamLanding/Services/PickupCodeParser.swift; sourceTree = "<group>"; };
+		4D0D8271C6F98BFA952A1C03 /* ShiftOCRParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShiftOCRParser.swift; path = DreamLanding/Services/ShiftOCRParser.swift; sourceTree = "<group>"; };
+		3D5D3B65A0D141DF0458EC9B /* SignalCollector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SignalCollector.swift; path = DreamLanding/Services/SignalCollector.swift; sourceTree = "<group>"; };
+		648D1E544D1F99C17F1A3B97 /* AnimatedChibiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AnimatedChibiView.swift; path = DreamLanding/Views/AnimatedChibiView.swift; sourceTree = "<group>"; };
+		4F27E6707EA003165C5145E5 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HomeView.swift; path = DreamLanding/Views/HomeView.swift; sourceTree = "<group>"; };
+		34B48AC9D7955E1852BB669C /* ParcelsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ParcelsView.swift; path = DreamLanding/Views/ParcelsView.swift; sourceTree = "<group>"; };
+		5B1CCC304C7044470C2F6EFF /* PeriodsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PeriodsView.swift; path = DreamLanding/Views/PeriodsView.swift; sourceTree = "<group>"; };
+		EE5DCE921CA5476BE978E53F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = DreamLanding/Views/SettingsView.swift; sourceTree = "<group>"; };
+		E1A5E8D9A230B456D59C71FE /* ShiftsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShiftsView.swift; path = DreamLanding/Views/ShiftsView.swift; sourceTree = "<group>"; };
+		49C1DCB5A5289314FA320FDD /* SmartHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SmartHomeView.swift; path = DreamLanding/Views/SmartHomeView.swift; sourceTree = "<group>"; };
+		FD9BEF86572D7970EA31C2DD /* TodosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TodosView.swift; path = DreamLanding/Views/TodosView.swift; sourceTree = "<group>"; };
+		295629BA163C527B40ED04E1 /* WeatherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WeatherView.swift; path = DreamLanding/Views/WeatherView.swift; sourceTree = "<group>"; };
+		E27817F886D0FBAC53E4395D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = DreamLandingWidget/Assets.xcassets; sourceTree = "<group>"; };
+		0216381941D6B52132E4772A /* DreamLandingWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DreamLandingWidget.entitlements; path = DreamLandingWidget/DreamLandingWidget.entitlements; sourceTree = "<group>"; };
+		8794F86639182547F41C3ABF /* DreamLandingWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DreamLandingWidget.swift; path = DreamLandingWidget/DreamLandingWidget.swift; sourceTree = "<group>"; };
+		F98677E1D99771BA0B445C6F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = DreamLandingWidget/Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		3C780FAF844790AAC8AD9335 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0AFB4E91D3B6E10EDBE918CE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				015C2DA85066A666494B4163 /* SwiftUI.framework in Frameworks */,
+				EF3F9A30DCB2F39172ED6F20 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		DA4BE12E5EED3203C2D478E1 = {
+			isa = PBXGroup;
+			children = (
+				84F44AC14D3EA1166FDF9333 /* DreamLanding */,
+				062B68E69377F27539C8FF2E /* DreamLandingWidget */,
+				2B081FD27CFE665009DC02C3 /* Frameworks */,
+				0E67BE8D2A5AA9DFE4D9A3C1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		0E67BE8D2A5AA9DFE4D9A3C1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2BB8914FEA1EE668E92D3C12 /* DreamLanding.app */,
+				D15126A83E2C9AE78E2DDFE9 /* DreamLandingWidgetExtension.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		2B081FD27CFE665009DC02C3 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				75EDAA70781BA8B8898423EB /* WidgetKit.framework */,
+				B01C30760EF01D0CF36AA8D6 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		E85D5CFA1C32E904357FF3BC /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				DD3111A01FDC566B54E2F709 /* DreamAttributes.swift */,
+				1FE78A290F22EC49F40354EA /* DreamModels.swift */,
+				D5061BDB9FC7A66D3CAF575F /* DreamTheme.swift */,
+			);
+			name = Models;
+			sourceTree = "<group>";
+		};
+		EC6A8136C6C53758FBF9F004 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				A07F8D7CEE6A49C8FC5B4E9D /* DreamAPIClient.swift */,
+				4B82B26BA85BA01E9E65EF78 /* DreamConfigStore.swift */,
+				B4FD75487C0BA675DF4D1F08 /* LiveActivityManager.swift */,
+				6F3505AE4D59CB0AF47B66E3 /* PickupCodeParser.swift */,
+				4D0D8271C6F98BFA952A1C03 /* ShiftOCRParser.swift */,
+				3D5D3B65A0D141DF0458EC9B /* SignalCollector.swift */,
+			);
+			name = Services;
+			sourceTree = "<group>";
+		};
+		FAC02F904348844CCC458F4B /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				648D1E544D1F99C17F1A3B97 /* AnimatedChibiView.swift */,
+				4F27E6707EA003165C5145E5 /* HomeView.swift */,
+				34B48AC9D7955E1852BB669C /* ParcelsView.swift */,
+				EE5DCE921CA5476BE978E53F /* SettingsView.swift */,
+				5B1CCC304C7044470C2F6EFF /* PeriodsView.swift */,
+				E1A5E8D9A230B456D59C71FE /* ShiftsView.swift */,
+				49C1DCB5A5289314FA320FDD /* SmartHomeView.swift */,
+				FD9BEF86572D7970EA31C2DD /* TodosView.swift */,
+			);
+			name = Views;
+			sourceTree = "<group>";
+		};
+		84F44AC14D3EA1166FDF9333 /* DreamLanding */ = {
+			isa = PBXGroup;
+			children = (
+				E105BA1205605420689DFF18 /* DreamLandingApp.swift */,
+				D8281BAF5B426265E67E24BB /* ContentView.swift */,
+				E85D5CFA1C32E904357FF3BC /* Models */,
+				EC6A8136C6C53758FBF9F004 /* Services */,
+				FAC02F904348844CCC458F4B /* Views */,
+				4EDF23CDDE1655D09F0FAA41 /* Assets.xcassets */,
+				279E2BF9FEC64CACAF656DA6 /* Animations */,
+				618F5CC53928696C5442F35B /* Info.plist */,
+				CB5CB1E6557D05F97020205A /* DreamLanding.entitlements */,
+			);
+			name = DreamLanding;
+			sourceTree = "<group>";
+		};
+		062B68E69377F27539C8FF2E /* DreamLandingWidget */ = {
+			isa = PBXGroup;
+			children = (
+				8794F86639182547F41C3ABF /* DreamLandingWidget.swift */,
+				E27817F886D0FBAC53E4395D /* Assets.xcassets */,
+				F98677E1D99771BA0B445C6F /* Info.plist */,
+				0216381941D6B52132E4772A /* DreamLandingWidget.entitlements */,
+			);
+			name = DreamLandingWidget;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0928E31265F694A955D1DEA2 /* DreamLanding */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 205A585770C89BC921B438E1 /* Build configuration list for PBXNativeTarget "DreamLanding" */;
+			buildPhases = (
+				81B1A30AB23D52FFD0AD533C /* Sources */,
+				3C780FAF844790AAC8AD9335 /* Frameworks */,
+				275AAA8476B182D2FE4C21DE /* Resources */,
+				16AC65F577646C1D757FC5FA /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3D90905A6BE257E974D8CA00 /* PBXTargetDependency */,
+			);
+			name = DreamLanding;
+			productName = DreamLanding;
+			productReference = 2BB8914FEA1EE668E92D3C12 /* DreamLanding.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5A5131B64B6E9790F1D4C346 /* DreamLandingWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 11B51B3353A77E458892F6D8 /* Build configuration list for PBXNativeTarget "DreamLandingWidgetExtension" */;
+			buildPhases = (
+				3B4D51D2DD343E1EFCACF45F /* Sources */,
+				0AFB4E91D3B6E10EDBE918CE /* Frameworks */,
+				8D60BAA681E3706C9E7E17CF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DreamLandingWidgetExtension;
+			productName = DreamLandingWidgetExtension;
+			productReference = D15126A83E2C9AE78E2DDFE9 /* DreamLandingWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		6071FD99957B256C07B9AAD5 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					0928E31265F694A955D1DEA2 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					5A5131B64B6E9790F1D4C346 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = FA41FF77F61D493372059EA6 /* Build configuration list for PBXProject "DreamLanding" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				"zh-Hans",
+			);
+			mainGroup = DA4BE12E5EED3203C2D478E1;
+			productRefGroup = 0E67BE8D2A5AA9DFE4D9A3C1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0928E31265F694A955D1DEA2 /* DreamLanding */,
+				5A5131B64B6E9790F1D4C346 /* DreamLandingWidgetExtension */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		275AAA8476B182D2FE4C21DE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7770D303F3D2808665CB4CC9,
+				4D59F2628268BA1CED066040,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8D60BAA681E3706C9E7E17CF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				63EF10E02EB262565B9D92CE,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		81B1A30AB23D52FFD0AD533C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E487155266B4382F1E9A3C3B,
+				BC0004588FDB4A461DBD734F,
+				754C4057AB14061A692895F4,
+				0349F3330D3D0B843F9FB2FC,
+				B3D6F32253678BB8AD6313FB,
+				F1FB7C02A8E168B8671E43E6,
+				A304FDA858FF451A2F924F54,
+				B045CE1E7796835539EF2739,
+				36C49DED6192984DB360E080,
+				47B981E615129BC4255B2FBF,
+				C74DC33DC59C6DD415545917,
+				14477D84B0C35D2B3BEB8F00,
+				E7817A0B036B8479E4CBEE40,
+				27FC637FF5AA382C6A1AC381,
+				CBEDEE7B5100AAFA39221B20,
+				C39409EA32FB97AE78E7FCC1,
+				3BA1123C1914FEC4C0E306EC,
+				9F8ADD525A40D71A0855D937,
+				E07ED3C07AA1E46ACA242C2C,
+				A43D2387A550064223CDE56F,
+				46B2669B9B1A4DE432B8159E,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3B4D51D2DD343E1EFCACF45F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A3A6AD28602648B3440A368,
+				71C4D641C6C6E8E0A1FF972C,
+				833914D10C8966A5C46E1218,
+				16AD1A4F50A013F47D2177BD,
+				225A6C42DCC4948DA5F2F646,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3D90905A6BE257E974D8CA00 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A5131B64B6E9790F1D4C346 /* DreamLandingWidgetExtension */;
+			targetProxy = 4710D73062C4BE53619390C0 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		75B501CCA8362A839DD3C3C1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ENABLE_TESTABILITY = YES;
+			};
+			name = Debug;
+		};
+		A2DDE2819E8F4916B186618F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		6A5FE14352E9FDE816940E15 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = DreamLanding/DreamLanding.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = YOUR_TEAM_ID;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DreamLanding/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.dreamlanding;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Debug;
+		};
+		59E2DE4E3C918D574BB50073 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = DreamLanding/DreamLanding.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = YOUR_TEAM_ID;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DreamLanding/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.dreamlanding;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Release;
+		};
+		021740005D98AB9726444986 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = DreamLandingWidget/DreamLandingWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = YOUR_TEAM_ID;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DreamLandingWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.dreamlanding.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Debug;
+		};
+		CFD7576E79679C8555B07FF4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = DreamLandingWidget/DreamLandingWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = YOUR_TEAM_ID;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DreamLandingWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.dreamlanding.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		FA41FF77F61D493372059EA6 /* Build configuration list for PBXProject "DreamLanding" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				75B501CCA8362A839DD3C3C1 /* Debug */,
+				A2DDE2819E8F4916B186618F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		205A585770C89BC921B438E1 /* Build configuration list for PBXNativeTarget "DreamLanding" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6A5FE14352E9FDE816940E15 /* Debug */,
+				59E2DE4E3C918D574BB50073 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		11B51B3353A77E458892F6D8 /* Build configuration list for PBXNativeTarget "DreamLandingWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				021740005D98AB9726444986 /* Debug */,
+				CFD7576E79679C8555B07FF4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 6071FD99957B256C07B9AAD5 /* Project object */;
+}

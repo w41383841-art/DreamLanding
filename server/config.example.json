@@ -1,0 +1,27 @@
+{
+  "host": "0.0.0.0",
+  "port": 8795,
+  "bearer_token": "REPLACE_WITH_YOUR_RANDOM_TOKEN",
+  "db_path": "data/dreamlanding.db",
+  "debounce_seconds": 30,
+  "parcel_archive_days": 7,
+  "home_auto_lights": false,
+  "branding": {
+    "app_name": "DreamLanding",
+    "companion_name": "Companion",
+    "user_name": "User"
+  },
+  "hass": {
+    "enabled": false,
+    "base_url": "http://127.0.0.1:8123",
+    "token": "REPLACE_WITH_HASS_LONG_LIVED_TOKEN",
+    "entities": [],
+    "allow_write_entities": [],
+    "allow_write_switch_entities": []
+  },
+  "sms_watcher": {
+    "enabled": true,
+    "poll_seconds": 12,
+    "initial_lookback_hours": 48
+  }
+}

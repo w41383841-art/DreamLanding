@@ -1,0 +1,34 @@
+# Secrets & runtime config (NEVER commit!)
+server/config.json
+server/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+*.token
+.env
+.env.*
+
+# macOS / Xcode / Python
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.mobileprovision
+*.p12
+*.cer
+
+# Local scratch / signing overrides
+*.local.plist
+*.local.xcconfig
+_work/
+_trash/
