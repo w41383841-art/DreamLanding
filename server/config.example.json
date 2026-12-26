@@ -16,6 +16,13 @@
     "base_url": "http://127.0.0.1:8123",
     "token": "REPLACE_WITH_HASS_LONG_LIVED_TOKEN",
     "entities": [],
+    "rooms_file": "data/smarthome_rooms.json",
+    "vacuum_keyword": "",
+    "vacuum_button_prefix": "",
+    "vacuum_default_mode": "",
+    "pet_litter_keywords": ["petkit", "litter"],
+    "watering_entity_id": "",
+    "allow_write_domains": ["light", "media_player", "vacuum"],
     "allow_write_entities": [],
     "allow_write_switch_entities": []
   },
@@ -23,5 +30,17 @@
     "enabled": true,
     "poll_seconds": 12,
     "initial_lookback_hours": 48
+  },
+  "sleep": {
+    "enabled": true,
+    "night_start_hour": 22,
+    "night_start_minute": 30,
+    "night_end_hour": 5,
+    "night_end_minute": 0,
+    "inactivity_minutes": 45,
+    "brief_wake_max_minutes": 15,
+    "min_session_minutes": 60,
+    "max_open_session_hours": 20,
+    "recent_lookback_hours": 36
   }
 }

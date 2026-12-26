@@ -33,8 +33,13 @@ struct DreamLandingApp: App {
                     if newPhase == .active {
                         SignalCollector.shared.handleAppDidBecomeActive()
                         Self.scheduleAppRefresh()
-                        if DreamConfigStore.shared.isConfigured && DreamConfigStore.shared.liveActivityEnabled {
-                            Task { _ = try? await DreamAPIClient.shared.fetchSummary() }
+                        if DreamConfigStore.shared.isConfigured {
+                            Task {
+                                _ = try? await DreamAPIClient.shared.sendSleepSignal(event: "phone_active", source: "ios")
+                                if DreamConfigStore.shared.liveActivityEnabled {
+                                    _ = try? await DreamAPIClient.shared.fetchSummary()
+                                }
+                            }
                         }
                     } else if newPhase == .background {
                         Self.scheduleAppRefresh()

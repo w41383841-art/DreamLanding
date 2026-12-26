@@ -136,6 +136,34 @@ final class DreamAPIClient {
         return try await perform(req, as: SmartHomeStateResponse.self)
     }
 
+    func fetchSmartHomeRooms() async throws -> SmartHomeRoomsResponse {
+        let req = try makeRequest(path: "/api/extensions/smarthome/rooms")
+        return try await perform(req, as: SmartHomeRoomsResponse.self)
+    }
+
+    func smartHomeAction(entityId: String, service: String, data: [String: Any]? = nil) async throws {
+        var payload: [String: Any] = ["entity_id": entityId, "service": service]
+        if let data = data, !data.isEmpty {
+            payload["data"] = data
+        }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        let req = try makeRequest(path: "/api/extensions/smarthome/action", method: "POST", body: body)
+        let (respData, resp) = try await session.data(for: req)
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
+        guard (200..<300).contains(status) else {
+            throw DreamAPIError.badStatus(status, String(data: respData, encoding: .utf8) ?? "")
+        }
+    }
+
+    func smartHomeAllLightsOff() async throws -> SmartHomeAllLightsOffResponse {
+        let req = try makeRequest(
+            path: "/api/extensions/smarthome/all_lights_off",
+            method: "POST",
+            body: Data("{}".utf8)
+        )
+        return try await perform(req, as: SmartHomeAllLightsOffResponse.self)
+    }
+
     func triggerSmartHomeAction(entityId: String, service: String = "toggle") async throws {
         struct Body: Encodable {
             let entity_id: String
@@ -374,5 +402,21 @@ final class DreamAPIClient {
         guard (200..<300).contains(status) else {
             throw DreamAPIError.badStatus(status, String(data: respData, encoding: .utf8) ?? "")
         }
+    }
+
+    func sendSleepSignal(event: String, source: String = "ios") async throws -> SleepStatusInfo? {
+        struct Body: Encodable {
+            let event: String
+            let source: String
+        }
+        struct Resp: Decodable {
+            let ok: Bool
+            let status: SleepStatusInfo?
+            let sleep_status: SleepStatusInfo?
+        }
+        let data = try JSONEncoder().encode(Body(event: event, source: source))
+        let req = try makeRequest(path: "/api/sleep/signal", method: "POST", body: data)
+        let resp = try await perform(req, as: Resp.self)
+        return resp.sleep_status ?? resp.status
     }
 }

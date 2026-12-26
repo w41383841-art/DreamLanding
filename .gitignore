@@ -1,6 +1,7 @@
 # Secrets & runtime config (NEVER commit!)
 server/config.json
-server/data/
+server/data/*
+!server/data/smarthome_rooms.example.json
 *.db
 *.db-wal
 *.db-shm

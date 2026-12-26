@@ -52,7 +52,8 @@ Concise machine-friendly specification for any AI agent / automation script inte
 ### Shifts (Work Schedule)
 - `GET /api/shifts[?start=YYYY-MM-DD&end=YYYY-MM-DD]`
 - `POST /api/shifts`
-- `POST /api/shifts/bulk` — Body: `{"items": [...]}`
+- `POST /api/shifts/bulk`
+  - **Note (customization example):** The bundled shift codes/colors are just an **example modeled on a hospital doctor roster** (e.g., day shift, night shift, off-night, clinic, rest). Everyone works differently — customize your own shift names, colors, and OCR prompt rules in your fork/config to match your schedule. — Body: `{"items": [...]}`
 - `DELETE /api/shifts/{YYYY-MM-DD}`
 
 ### Station Geofences
@@ -63,9 +64,16 @@ Concise machine-friendly specification for any AI agent / automation script inte
 
 ### Optional Smart Home Extension (Home Assistant)
 - `GET /api/extensions/smarthome` — Returns reserved preview slots if `hass.enabled` is false, or live entity states if configured.
+- `GET /api/extensions/smarthome/rooms` — Room-grouped view of lights, switches, covers, plus optional pet litter box, robot vacuum, and `client_config` (`vacuum_button_prefix`, `vacuum_default_mode`, `watering_entity_id`). Room definitions live in `hass.rooms_file` (see `server/data/smarthome_rooms.example.json`).
 - `POST /api/extensions/smarthome/action` — Body: `{"entity_id": "light.living_room", "service": "turn_on", "data": {}}`
   - Returns `501` if HASS is not configured.
   - Returns `403 {"ok": false, "error": "guard_denied", "reason": ...}` if blocked by `guard_write`.
+- `POST /api/extensions/smarthome/all_lights_off` — Body: `{"dry_run": false}`. Turns off every active light and `is_light: true` switch listed in `hass.rooms_file` via `guard_write`.
+
+### Sleep Inference (HealthKit-First, Phone Fallback)
+- `GET /api/sleep/status` — Returns current sleep state (`awake` / `probably_asleep` / `asleep`), `is_inferred_state`, `state_since_hm`, `silent_minutes`, `last_night` (HealthKit takes priority whenever available), and `summary_line`.
+- `POST /api/sleep/signal` — Body: `{"event": "sleep_start|wake_up|charging_start|charging_end|screen_lock|phone_active", "source": "ios|manual|focus|shortcut", "ts": "<optional ISO-8601>", "metadata": {}}`.
+  - See `docs/SHORTCUTS_SLEEP.md` for recommended iOS Shortcuts automations and `sleep` config tuning.
 
 ## 3. Configuration Keys (`server/config.json`)
 
@@ -88,10 +96,16 @@ Concise machine-friendly specification for any AI agent / automation script inte
     "base_url": "http://127.0.0.1:8123",
     "token": "REPLACE_WITH_HASS_LONG_LIVED_TOKEN",
     "entities": [],
+    "rooms_file": "data/smarthome_rooms.json",
+    "vacuum_keyword": "",
+    "vacuum_button_prefix": "",
+    "vacuum_default_mode": "",
+    "watering_entity_id": "",
+    "allow_write_domains": ["light", "media_player", "vacuum"],
     "allow_write_entities": [],
     "allow_write_switch_entities": [],
     "entry_light_switches": [],
-    "pet_litter_keywords": ["litter", "cat_toilet", "pet_toilet"],
+    "pet_litter_keywords": ["petkit", "litter"],
     "doorbell_keywords": ["doorbell", "entry_cam"],
     "vacuum_reminder_days": 7
   },
@@ -103,7 +117,22 @@ Concise machine-friendly specification for any AI agent / automation script inte
 }
 ```
 
-## 4. Agent Behavior Guardrails
+## 4. Prompt / Hook Context Framing (Avoid Model Confusion)
+
+When injecting `GET /api/state/summary` (and `GET /api/sleep/status`) into an AI companion's system prompt or message hook, **always label whose state it is explicitly** so the LLM does not confuse the user's status/location/note with its own:
+
+```text
+[User Current State — NOT your own state]
+The following telemetry belongs to <user_name> (read-only snapshot from DreamLanding):
+- Location: ...
+- Weather: ...
+- Sleep: ... (source: healthkit | phone_inferred | manual)
+- Shifts / Todos / Parcels: ...
+- Last note left BY <companion_name> TO <user_name> (updated at <timestamp>): "..."
+Do not speak as if you are physically at <user_name>'s location or experiencing their sleep/shift state.
+```
+
+## 5. Agent Behavior Guardrails
 
 - Poll `GET /api/state/summary` before replying to time/location/parcel/schedule questions; do not guess stale state.
 - Never bypass `guard_write` or add sensitive domains (`lock`, `alarm_control_panel`, `camera`) to allowlists without explicit user consent.

@@ -96,7 +96,7 @@ struct DreamWidgetProvider: TimelineProvider {
     private func entryFromSummary(_ s: StateSummaryResponse) -> DreamWidgetEntry {
         let place = Self.formatPlace(from: s.signals?["location.place"])
         let stepsText = Self.formatSteps(from: s.signals?["health.steps"] ?? s.signals?["activity.steps"])
-        let sleepText = Self.formatSleep(from: s.signals?["health.sleep"] ?? s.signals?["sleep.last_night"])
+        let sleepText = Self.formatSleep(from: s.signals?["health.sleep"] ?? s.signals?["sleep.last_night"], sleepStatus: s.sleepStatus)
         let moodText: String? = s.latestMood.map { mood in
             let trimmed = mood.sticker.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? nil : trimmed
@@ -207,23 +207,30 @@ struct DreamWidgetProvider: TimelineProvider {
         return formatter.string(from: NSNumber(value: count)) ?? "\(count)"
     }
 
-    private static func formatSleep(from entry: SignalStateEntry?) -> String {
-        guard let entry, entry.status == "ok", let dict = entry.value?.dictValue else {
-            return "暂无"
+    private static func formatSleep(from entry: SignalStateEntry?, sleepStatus: SleepStatusInfo? = nil) -> String {
+        if let entry, entry.status == "ok", let dict = entry.value?.dictValue {
+            let rawVal = dict["hours"]
+            let hours: Double?
+            if let d = rawVal as? Double {
+                hours = d
+            } else if let i = rawVal as? Int {
+                hours = Double(i)
+            } else if let n = rawVal as? NSNumber {
+                hours = n.doubleValue
+            } else {
+                hours = nil
+            }
+            if let hours, hours > 0 {
+                return String(format: "%.1fh", hours)
+            }
         }
-        let rawVal = dict["hours"]
-        let hours: Double?
-        if let d = rawVal as? Double {
-            hours = d
-        } else if let i = rawVal as? Int {
-            hours = Double(i)
-        } else if let n = rawVal as? NSNumber {
-            hours = n.doubleValue
-        } else {
-            hours = nil
+        if let ln = sleepStatus?.lastNight, let hours = ln.hours, hours > 0 {
+            let prefix = (ln.isInferred == true) ? "≈" : ""
+            return "\(prefix)\(String(format: "%.1f", hours))h"
         }
-        guard let hours, hours > 0 else { return "暂无" }
-        return String(format: "%.1fh", hours)
+        if sleepStatus?.state == "asleep" { return "已睡" }
+        if sleepStatus?.state == "probably_asleep" { return "疑睡" }
+        return "暂无"
     }
 }
 

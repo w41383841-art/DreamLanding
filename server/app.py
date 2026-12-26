@@ -12,7 +12,13 @@ from urllib.parse import parse_qs, urlparse
 
 from adapter import EnvelopeError, build_clean_summary, ingest_report
 from chatdb_watcher import ChatDBWatcher
-from extensions_smarthome import get_smarthome_state, trigger_smarthome_action
+from extensions_smarthome import (
+    all_lights_off,
+    get_smarthome_rooms,
+    get_smarthome_state,
+    trigger_smarthome_action,
+)
+from sleep_tracker import compute_sleep_status, record_sleep_event
 from sms_parser import parse_pickup_sms
 from storage import DreamStorage
 
@@ -116,6 +122,11 @@ class DreamHandler(BaseHTTPRequestHandler):
                 self._send_json(200, watcher.get_status())
         elif path == "/api/extensions/smarthome":
             self._send_json(200, get_smarthome_state(self.ctx["config"]))
+        elif path == "/api/extensions/smarthome/rooms":
+            self._send_json(200, get_smarthome_rooms(self.ctx["config"]))
+        elif path == "/api/sleep/status":
+            signals = storage.get_all_signals()
+            self._send_json(200, compute_sleep_status(storage, signals=signals, config=self.ctx["config"]))
         else:
             self._send_json(404, {"error": "not_found"})
 
@@ -275,6 +286,29 @@ class DreamHandler(BaseHTTPRequestHandler):
         elif path == "/api/extensions/smarthome/action":
             code, payload = trigger_smarthome_action(self.ctx["config"], body)
             self._send_json(code, payload)
+        elif path == "/api/extensions/smarthome/all_lights_off":
+            code, payload = all_lights_off(
+                self.ctx["config"], dry_run=bool(body.get("dry_run"))
+            )
+            self._send_json(code, payload)
+        elif path == "/api/sleep/signal":
+            event_type = str(body.get("event") or body.get("event_type") or "").strip().lower()
+            source = str(body.get("source") or "ios").strip()
+            raw_ts = body.get("ts") if isinstance(body.get("ts"), str) else body.get("timestamp")
+            ts = raw_ts if isinstance(raw_ts, str) else None
+            meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+            try:
+                res = record_sleep_event(
+                    storage,
+                    event_type=event_type,
+                    ts=ts,
+                    source=source,
+                    metadata=meta,
+                    config=self.ctx["config"],
+                )
+                self._send_json(200, {"ok": True, **res})
+            except ValueError as e:
+                self._send_json(422, {"error": str(e)})
         else:
             self._send_json(404, {"error": "not_found"})
 

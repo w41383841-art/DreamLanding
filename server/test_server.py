@@ -59,7 +59,7 @@ class DreamServerTest(unittest.TestCase):
         payload = {
             "schema_version": "1.0",
             "report_id": "rpt-001",
-            "device_id": "iphone-starting",
+            "device_id": "iphone-demo",
             "ts": "2026-12-24T12:00:00+08:00",
             "trigger_reason": "manual",
             "signals": {
@@ -149,7 +149,7 @@ class DreamServerTest(unittest.TestCase):
         payload = {
             "schema_version": "1.0",
             "report_id": "rpt-ext-001",
-            "device_id": "iphone-starting",
+            "device_id": "iphone-demo",
             "ts": "2026-12-24T14:00:00Z",
             "trigger_reason": "manual",
             "signals": {
@@ -332,6 +332,106 @@ class DreamServerTest(unittest.TestCase):
         code, summary = self._req("GET", "/api/state/summary")
         self.assertEqual(code, 200)
         self.assertIn("shift_summary", summary)
+
+
+    def test_08_sleep_inference_and_priority(self) -> None:
+        # Invalid event returns 422
+        code, err = self._req("POST", "/api/sleep/signal", {"event": "invalid_evt"})
+        self.assertEqual(code, 422)
+        self.assertIn("error", err)
+
+        # 1) Silent overnight inference (no explicit sleep_start/screen_lock session)
+        code, _ = self._req(
+            "POST",
+            "/api/sleep/signal",
+            {"event": "phone_active", "ts": "2026-12-20T23:20:00+08:00", "source": "ios"},
+        )
+        self.assertEqual(code, 200)
+        code, res = self._req(
+            "POST",
+            "/api/sleep/signal",
+            {"event": "phone_active", "ts": "2026-12-21T07:20:00+08:00", "source": "ios"},
+        )
+        self.assertEqual(code, 200)
+        ln = res["status"]["last_night"]
+        self.assertIsNotNone(ln)
+        self.assertTrue(ln["is_inferred"])
+        self.assertEqual(ln["hours"], 8.0)
+
+        # 2) Screen lock opens session, brief night wake increments wakes_count, morning active closes
+        code, _ = self._req(
+            "POST",
+            "/api/sleep/signal",
+            {"event": "screen_lock", "ts": "2026-12-21T23:30:00+08:00", "source": "shortcut"},
+        )
+        self.assertEqual(code, 200)
+        code, st_mid = self._req(
+            "POST",
+            "/api/sleep/signal",
+            {"event": "phone_active", "ts": "2026-12-22T02:15:00+08:00", "source": "ios"},
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(st_mid["status"]["state"], "probably_asleep")
+        self.assertEqual(st_mid["status"]["open_session"]["wakes_count"], 1)
+
+        code, st_wake = self._req(
+            "POST",
+            "/api/sleep/signal",
+            {"event": "phone_active", "ts": "2026-12-22T07:00:00+08:00", "source": "ios"},
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(st_wake["status"]["state"], "awake")
+        self.assertEqual(st_wake["status"]["last_night"]["hours"], 7.5)
+        self.assertEqual(st_wake["status"]["last_night"]["wakes_count"], 1)
+
+        # 3) Manual sleep_start / wake_up sets is_inferred=False
+        code, st_man_start = self._req(
+            "POST",
+            "/api/sleep/signal",
+            {"event": "sleep_start", "ts": "2026-12-23T00:00:00+08:00", "source": "manual"},
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(st_man_start["status"]["state"], "asleep")
+        self.assertFalse(st_man_start["status"]["is_inferred_state"])
+        code, st_man_end = self._req(
+            "POST",
+            "/api/sleep/signal",
+            {"event": "wake_up", "ts": "2026-12-23T06:30:00+08:00", "source": "manual"},
+        )
+        self.assertEqual(code, 200)
+        self.assertFalse(st_man_end["status"]["last_night"]["is_inferred"])
+        self.assertEqual(st_man_end["status"]["last_night"]["hours"], 6.5)
+
+        # 4) GET /api/sleep/status and /api/state/summary expose sleep_status
+        code, slp_get = self._req("GET", "/api/sleep/status")
+        self.assertEqual(code, 200)
+        self.assertIn("state", slp_get)
+        self.assertIn("last_night", slp_get)
+
+        code, summary = self._req("GET", "/api/state/summary")
+        self.assertEqual(code, 200)
+        self.assertIn("sleep_status", summary)
+
+        # 5) HealthKit health.sleep always overrides inferred/manual last_night
+        code, _ = self._req(
+            "POST",
+            "/api/report",
+            {
+                "schema_version": "1.0",
+                "report_id": "rpt-sleep-hk-001",
+                "device_id": "iphone-demo",
+                "ts": "2026-12-23T08:00:00+08:00",
+                "trigger_reason": "manual",
+                "signals": {
+                    "health.sleep": {"status": "ok", "value": {"hours": 7.2}},
+                },
+            },
+        )
+        self.assertEqual(code, 200)
+        code, slp_hk = self._req("GET", "/api/sleep/status")
+        self.assertEqual(code, 200)
+        self.assertEqual(slp_hk["last_night"]["source"], "healthkit")
+        self.assertEqual(slp_hk["last_night"]["hours"], 7.2)
 
 
 if __name__ == "__main__":

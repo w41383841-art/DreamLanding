@@ -676,6 +676,350 @@ def trigger_smarthome_action(
         return 502, {"ok": False, "error": f"hass_call_failed: {exc}"}
 
 
+_ROOMS_CACHE: Dict[str, Any] = {"path": "", "mtime": 0.0, "data": None}
+
+
+def _resolve_rooms_file(config: Dict[str, Any]) -> Optional[Path]:
+    hass = _hass_cfg(config)
+    raw = str(hass.get("rooms_file", "")).strip()
+    if not raw:
+        return None
+    p = Path(raw).expanduser()
+    if not p.is_absolute():
+        p = Path(__file__).resolve().parent / p
+    return p
+
+
+def _load_rooms_doc(config: Dict[str, Any]) -> Dict[str, Any]:
+    path = _resolve_rooms_file(config)
+    if path is None or not path.exists():
+        return {"version": 0, "rooms": []}
+    try:
+        mt = path.stat().st_mtime
+    except OSError:
+        return {"version": 0, "rooms": []}
+    if (
+        _ROOMS_CACHE["data"] is None
+        or _ROOMS_CACHE["path"] != str(path)
+        or _ROOMS_CACHE["mtime"] != mt
+    ):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"version": 0, "rooms": []}
+        if not isinstance(doc, dict) or not isinstance(doc.get("rooms"), list):
+            return {"version": 0, "rooms": []}
+        _ROOMS_CACHE["path"] = str(path)
+        _ROOMS_CACHE["mtime"] = mt
+        _ROOMS_CACHE["data"] = doc
+    return _ROOMS_CACHE["data"]
+
+
+def _fetch_states(config: Dict[str, Any]) -> Optional[Dict[str, Dict[str, Any]]]:
+    hass = _hass_cfg(config)
+    base_url = str(hass.get("base_url", "")).strip()
+    token = _resolve_token(hass)
+    try:
+        states = _hass_request(base_url, token, "/api/states")
+    except (HTTPError, URLError, TimeoutError, ValueError):
+        return None
+    if not isinstance(states, list):
+        return None
+    return {
+        str(s.get("entity_id")): s
+        for s in states
+        if isinstance(s, dict) and s.get("entity_id")
+    }
+
+
+def _ent_state(states: Dict[str, Dict[str, Any]], eid: str) -> str:
+    s = states.get(eid) or {}
+    return str(s.get("state", "unavailable"))
+
+
+def get_smarthome_rooms(config: Dict[str, Any]) -> Dict[str, Any]:
+    """Return per-room lights/switches/covers plus optional pet litter & vacuum summary."""
+    if not is_hass_configured(config):
+        return {
+            "ok": False,
+            "configured": False,
+            "status": "reserved",
+            "error": "hass_not_configured",
+            "message": "Smart home rooms endpoint is ready; configure hass.base_url / token in config.json.",
+            "rooms": [],
+        }
+    states = _fetch_states(config)
+    if states is None:
+        return {"ok": False, "configured": True, "error": "hass_unreachable", "rooms": []}
+
+    hass = _hass_cfg(config)
+    doc = _load_rooms_doc(config)
+    rooms_out: List[Dict[str, Any]] = []
+    lights_on_total = 0
+    lights_total = 0
+    for room in doc.get("rooms", []):
+        if not isinstance(room, dict):
+            continue
+        lights = []
+        for it in room.get("lights", []) or []:
+            eid = str(it.get("entity_id", ""))
+            st = _ent_state(states, eid)
+            lights.append({
+                "entity_id": eid,
+                "name": it.get("name", eid),
+                "state": st,
+                "on": st == "on",
+                "available": st not in ("unavailable", "unknown"),
+            })
+        keys = []
+        for it in room.get("keys", []) or []:
+            eid = str(it.get("entity_id", ""))
+            st = _ent_state(states, eid)
+            keys.append({
+                "entity_id": eid,
+                "name": it.get("name", eid),
+                "state": st,
+                "on": st == "on",
+                "is_light": bool(it.get("is_light")),
+                "available": st not in ("unavailable", "unknown"),
+            })
+        covers = []
+        for it in room.get("covers", []) or []:
+            eid = str(it.get("entity_id", ""))
+            s = states.get(eid) or {}
+            attrs = s.get("attributes") or {}
+            st = str(s.get("state", "unavailable"))
+            pos = attrs.get("current_position")
+            if it.get("kind") in ("window_opener", "curtain"):
+                kind = str(it.get("kind"))
+            elif attrs.get("device_class") == "window" or "window_opener" in eid.lower():
+                kind = "window_opener"
+            else:
+                kind = "curtain"
+            covers.append({
+                "entity_id": eid,
+                "name": it.get("name", eid),
+                "state": st,
+                "kind": kind,
+                "position": pos,
+                "available": st not in ("unavailable", "unknown"),
+            })
+        for l_item in lights:
+            lights_total += 1
+            if l_item["on"]:
+                lights_on_total += 1
+        rooms_out.append({
+            "name": str(room.get("name", "")),
+            "lights": lights,
+            "keys": keys,
+            "covers": covers,
+        })
+
+    # Optional pet litter box buttons & sensors matched by config["hass"]["pet_litter_keywords"]
+    pet_keywords = [
+        k.lower()
+        for k in _str_tuple(hass.get("pet_litter_keywords"), ("petkit", "litter"))
+        if k
+    ]
+    petkit: List[Dict[str, Any]] = []
+    maintenance_active = False
+    for eid in states:
+        low = eid.lower()
+        if not pet_keywords or not any(kw in low for kw in pet_keywords):
+            continue
+        if not eid.startswith("button."):
+            continue
+        nm = str((states[eid].get("attributes") or {}).get("friendly_name") or eid)
+        st = _ent_state(states, eid)
+        if "maintenance_exit" in low:
+            maintenance_active = st not in ("unavailable", "unknown")
+        petkit.append({"entity_id": eid, "name": nm, "state": st})
+
+    # Optional robot vacuum matched by config["hass"]["vacuum_keyword"] (or first vacuum.* entity)
+    vac_kw = str(hass.get("vacuum_keyword", "")).strip().lower()
+    vacuum: Optional[Dict[str, Any]] = None
+    for eid, s in states.items():
+        if not eid.startswith("vacuum."):
+            continue
+        if vac_kw and vac_kw not in eid.lower():
+            continue
+        attrs = s.get("attributes") or {}
+        vacuum = {
+            "entity_id": eid,
+            "state": str(s.get("state", "unknown")),
+            "battery": attrs.get("battery_level"),
+            "friendly_name": str(attrs.get("friendly_name") or eid),
+        }
+        break
+    vac_room = None
+    if vacuum:
+        vac_slug = vacuum["entity_id"].split(".", 1)[1].lower()
+        match_key = vac_kw or vac_slug
+        for eid, s in states.items():
+            low = eid.lower()
+            if eid.startswith("sensor.") and match_key in low and low.endswith("_current_room"):
+                vac_room = str(s.get("state", ""))
+                break
+        if vacuum.get("battery") is None:
+            for eid, s in states.items():
+                low = eid.lower()
+                if eid.startswith("sensor.") and match_key in low and low.endswith("_battery"):
+                    try:
+                        vacuum["battery"] = int(float(s.get("state", "")))
+                    except (TypeError, ValueError):
+                        pass
+                    break
+
+    pet_sensors: Dict[str, Any] = {}
+    for eid, s in states.items():
+        low = eid.lower()
+        if not low.startswith(("sensor.", "binary_sensor.")):
+            continue
+        if not pet_keywords or not any(kw in low for kw in pet_keywords):
+            continue
+        val = str(s.get("state", "unknown"))
+        if low.endswith("_litter_level"):
+            try:
+                pet_sensors["litter_level"] = int(float(val))
+            except (TypeError, ValueError):
+                pet_sensors["litter_level"] = val
+        elif low.endswith("_litter_weight"):
+            try:
+                pet_sensors["litter_weight"] = float(val)
+            except (TypeError, ValueError):
+                pet_sensors["litter_weight"] = val
+        elif low.endswith("_sand_lack"):
+            pet_sensors["sand_lack"] = val == "on"
+        elif low.endswith("_wastebin_filled"):
+            pet_sensors["wastebin_filled"] = val == "on"
+        elif low.endswith("_toilet_occupied"):
+            pet_sensors["toilet_occupied"] = val == "on"
+        elif low.endswith("_weight_error"):
+            pet_sensors["weight_error"] = val == "on"
+        elif low.endswith("_odor_eliminator_n50_left_days"):
+            try:
+                pet_sensors["n50_days"] = int(float(val))
+            except (TypeError, ValueError):
+                pass
+        elif low.endswith("_odor_eliminator_n60_left_days"):
+            try:
+                pet_sensors["n60_days"] = int(float(val))
+            except (TypeError, ValueError):
+                pass
+        elif low.endswith("_times_used"):
+            try:
+                pet_sensors["times_used"] = int(float(val))
+            except (TypeError, ValueError):
+                pass
+        elif low.endswith("_last_used_by"):
+            if val not in ("unknown", "unavailable", "none", ""):
+                pet_sensors["last_used_by"] = val
+        elif low.endswith("_error"):
+            if val not in ("unknown", "unavailable", "none", "ok", ""):
+                pet_sensors["error"] = val
+
+    watering_eid = str(hass.get("watering_entity_id", "")).strip()
+    watering_state = _ent_state(states, watering_eid) if watering_eid else None
+
+    return {
+        "ok": True,
+        "configured": True,
+        "generated_at": doc.get("generated_at"),
+        "rooms": rooms_out,
+        "summary": {"lights_total": lights_total, "lights_on": lights_on_total},
+        "petkit": {"maintenance": maintenance_active, "buttons": petkit, "sensors": pet_sensors},
+        "vacuum": vacuum,
+        "vacuum_current_room": vac_room,
+        "client_config": {
+            "vacuum_button_prefix": str(hass.get("vacuum_button_prefix", "")).strip() or None,
+            "vacuum_default_mode": str(hass.get("vacuum_default_mode", "")).strip() or None,
+            "watering_entity_id": watering_eid or None,
+            "watering_state": watering_state,
+        },
+    }
+
+
+def _do_action(
+    config: Dict[str, Any],
+    entity_id: str,
+    service: str,
+    data: Optional[Dict[str, Any]] = None,
+) -> tuple[bool, str]:
+    """Single write action gated by guard_write -> HA service call."""
+    allowed, reason = guard_write(entity_id, service, config=config)
+    if not allowed:
+        return False, f"guard_denied: {reason}"
+    domain = entity_id.split(".", 1)[0]
+    hass = _hass_cfg(config)
+    base_url = str(hass.get("base_url", "")).strip()
+    token = _resolve_token(hass)
+    payload = {"entity_id": entity_id, **(data or {})}
+    try:
+        _hass_request(
+            base_url,
+            token,
+            f"/api/services/{domain}/{service}",
+            method="POST",
+            payload=payload,
+        )
+        return True, ""
+    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+        return False, f"hass_call_failed: {exc}"
+
+
+def all_lights_off(
+    config: Dict[str, Any], dry_run: bool = False
+) -> tuple[int, Dict[str, Any]]:
+    """Turn off every active light and is_light switch in rooms_file via guard_write."""
+    if not is_hass_configured(config):
+        return 501, {"ok": False, "configured": False, "error": "hass_not_configured"}
+    states = _fetch_states(config)
+    if states is None:
+        return 502, {"ok": False, "error": "hass_unreachable"}
+    doc = _load_rooms_doc(config)
+    targets: List[str] = []
+    for room in doc.get("rooms", []):
+        if not isinstance(room, dict):
+            continue
+        for it in room.get("lights", []) or []:
+            eid = str(it.get("entity_id", ""))
+            if eid and _ent_state(states, eid) == "on":
+                targets.append(eid)
+        for it in room.get("keys", []) or []:
+            eid = str(it.get("entity_id", ""))
+            if eid and it.get("is_light") and _ent_state(states, eid) == "on":
+                targets.append(eid)
+    seen: set[str] = set()
+    targets = [e for e in targets if not (e in seen or seen.add(e))]
+    if dry_run:
+        return 200, {
+            "ok": True,
+            "dry_run": True,
+            "candidates": len(targets),
+            "entities": targets,
+        }
+    turned_off: List[str] = []
+    failed: List[Dict[str, str]] = []
+    skipped: List[str] = []
+    for eid in targets:
+        ok, reason = _do_action(config, eid, "turn_off")
+        if ok:
+            turned_off.append(eid)
+        elif reason.startswith("guard_denied"):
+            skipped.append(eid)
+            failed.append({"entity_id": eid, "error": reason})
+        else:
+            failed.append({"entity_id": eid, "error": reason})
+    return 200, {
+        "ok": True,
+        "turned_off": len(turned_off),
+        "entities": turned_off,
+        "skipped": skipped,
+        "failed": failed,
+        "candidates": len(targets),
+    }
+
+
 def _icon_for_domain(domain: str) -> str:
     return {
         "light": "lightbulb.fill",

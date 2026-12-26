@@ -651,12 +651,81 @@ struct HomeView: View {
                     value: h.heartRateBpm.map { "\($0)" } ?? "--",
                     unit: "bpm"
                 )
+                let slp = summary?.sleepStatus
+                let fallbackHours = slp?.lastNight?.hours
+                let sleepLabel: String = {
+                    if h.sleepHours != nil { return "昨晚睡眠" }
+                    if let src = slp?.lastNight?.source {
+                        if src == "healthkit" { return "昨晚睡眠" }
+                        return slp?.lastNight?.isInferred == true ? "昨晚睡眠·推测" : "昨晚睡眠·手动"
+                    }
+                    return "昨晚睡眠"
+                }()
+                let sleepValue: String = {
+                    if let hrs = h.sleepHours { return String(format: "%.1f", hrs) }
+                    if let hrs = fallbackHours { return String(format: "%.1f", hrs) }
+                    if slp?.state == "asleep" { return "已入睡" }
+                    if slp?.state == "probably_asleep" { return "疑已睡" }
+                    return "--"
+                }()
+                let sleepUnit: String = (h.sleepHours != nil || fallbackHours != nil) ? "小时" : ""
                 healthMetricTile(
                     icon: "bed.double.fill",
-                    label: "昨晚睡眠",
-                    value: h.sleepHours.map { String(format: "%.1f", $0) } ?? "--",
-                    unit: "小时"
+                    label: sleepLabel,
+                    value: sleepValue,
+                    unit: sleepUnit
                 )
+            }
+
+            if config.isConfigured {
+                HStack(spacing: 8) {
+                    let slp = summary?.sleepStatus
+                    let statusTag: String = {
+                        guard let slp else { return "手机静默推测已启用" }
+                        if slp.state == "asleep", let hm = slp.stateSinceHm, !hm.isEmpty {
+                            return "已标记入睡（\(hm) 起）"
+                        }
+                        if slp.state == "probably_asleep", let hm = slp.stateSinceHm, !hm.isEmpty {
+                            return "可能睡着了（\(hm) 起）"
+                        }
+                        if let ln = slp.lastNight, let s = ln.startHm, let e = ln.endHm, !s.isEmpty, !e.isEmpty {
+                            let tag = ln.isInferred == true ? "推测" : (ln.source == "healthkit" ? "手表" : "手动")
+                            let wakes = (ln.wakesCount ?? 0) > 0 ? " · 醒\(ln.wakesCount!)次" : ""
+                            return "\(tag) \(s)→\(e)\(wakes)"
+                        }
+                        return "无手表时可点右侧快捷打卡"
+                    }()
+                    Image(systemName: slp?.state == "asleep" || slp?.state == "probably_asleep" ? "moon.zzz.fill" : "moon.stars")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(DreamTheme.bentoInkText.opacity(0.72))
+                    Text(statusTag)
+                        .font(.caption2)
+                        .foregroundStyle(DreamTheme.bentoInkText.opacity(0.78))
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Button {
+                        Task { await sendSleepEvent("sleep_start", toast: "晚安，已记下入睡") }
+                    } label: {
+                        Text("睡啦")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(slp?.state == "asleep" ? 0.92 : 0.62))
+                            .clipShape(Capsule())
+                            .foregroundStyle(DreamTheme.bentoInkText)
+                    }
+                    Button {
+                        Task { await sendSleepEvent("wake_up", toast: "早安，已记下起床") }
+                    } label: {
+                        Text("醒啦")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.62))
+                            .clipShape(Capsule())
+                            .foregroundStyle(DreamTheme.bentoInkText)
+                    }
+                }
             }
 
             HStack(spacing: 6) {
@@ -811,9 +880,10 @@ struct HomeView: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .bentoCard(color: DreamTheme.bentoButter, cornerRadius: 24)
         }
         .buttonStyle(.plain)
-        .bentoCard(color: DreamTheme.bentoButter, cornerRadius: 24)
         .opacity(activeSummary?.home?.ok == true ? 1.0 : 0.72)
     }
 
@@ -843,7 +913,7 @@ struct HomeView: View {
 
     private func makeVacuumTile(_ v: HomeVacuumInfo?) -> (icon: String, title: String, primary: String, secondary: String, tone: HomeTileTone) {
         guard let v = v else {
-            return ("circle.dashed.inset.filled", "石头扫地机", "暂无数据", "等待同步", .normal)
+            return ("circle.dashed.inset.filled", "扫地机器人", "暂无数据", "等待同步", .normal)
         }
         let stateText: String = {
             switch v.state {
@@ -864,7 +934,7 @@ struct HomeView: View {
             return "随时待命"
         }()
         let tone: HomeTileTone = (v.state == "error" || overdue) ? .alert : (v.state == "cleaning" ? .notice : .normal)
-        return ("circle.dashed.inset.filled", "石头扫地机", stateText, secondary, tone)
+        return ("circle.dashed.inset.filled", "扫地机器人", stateText, secondary, tone)
     }
 
     private func makeWindowTile(_ w: HomeWindowsInfo?) -> (icon: String, title: String, primary: String, secondary: String, tone: HomeTileTone) {
@@ -1064,6 +1134,18 @@ struct HomeView: View {
         Task {
             try? await Task.sleep(for: .seconds(2))
             await MainActor.run { withAnimation { toastMsg = nil } }
+        }
+    }
+
+    private func sendSleepEvent(_ event: String, toast: String) async {
+        do {
+            _ = try await DreamAPIClient.shared.sendSleepSignal(event: event, source: "manual")
+            showToast(toast)
+            if let fresh = try? await DreamAPIClient.shared.fetchSummary() {
+                summary = fresh
+            }
+        } catch {
+            errorMsg = error.localizedDescription
         }
     }
 }

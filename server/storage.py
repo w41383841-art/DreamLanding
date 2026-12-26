@@ -136,6 +136,27 @@ class DreamStorage:
                     source TEXT NOT NULL DEFAULT 'manual',
                     updated_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS sleep_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_type TEXT NOT NULL,
+                    event_ts TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    metadata TEXT NOT NULL DEFAULT '{}'
+                );
+
+                CREATE TABLE IF NOT EXISTS sleep_sessions (
+                    id TEXT PRIMARY KEY,
+                    start_at TEXT NOT NULL,
+                    end_at TEXT,
+                    duration_hours REAL,
+                    source TEXT NOT NULL,
+                    is_inferred INTEGER NOT NULL DEFAULT 0,
+                    confidence TEXT NOT NULL DEFAULT 'medium',
+                    wakes_count INTEGER NOT NULL DEFAULT 0,
+                    wake_times TEXT NOT NULL DEFAULT '[]',
+                    end_reason TEXT NOT NULL DEFAULT ''
+                );
                 """
             )
 
@@ -925,3 +946,69 @@ class DreamStorage:
             "tomorrow": self._row_to_shift(tm_row) if tm_row else None,
             "upcoming": [self._row_to_shift(r) for r in up_rows],
         }
+
+    @staticmethod
+    def _row_to_sleep_event(row: sqlite3.Row) -> Dict[str, Any]:
+        d = dict(row)
+        try:
+            d["metadata"] = json.loads(d.get("metadata") or "{}")
+        except Exception:
+            d["metadata"] = {}
+        return d
+
+    @staticmethod
+    def _row_to_sleep_session(row: sqlite3.Row) -> Dict[str, Any]:
+        d = dict(row)
+        d["is_inferred"] = bool(d.get("is_inferred"))
+        try:
+            wt = json.loads(d.get("wake_times") or "[]")
+            d["wake_times"] = wt if isinstance(wt, list) else []
+        except Exception:
+            d["wake_times"] = []
+        return d
+
+    def add_sleep_event(self, event_type: str, event_ts: str, source: str, metadata: Dict[str, Any]) -> Dict[str, Any]:
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "INSERT INTO sleep_events (event_type, event_ts, source, metadata) VALUES (?, ?, ?, ?)",
+                (event_type, event_ts, source, json.dumps(metadata, ensure_ascii=False)),
+            )
+            row = conn.execute("SELECT * FROM sleep_events WHERE id = last_insert_rowid()").fetchone()
+            return self._row_to_sleep_event(row)
+
+    def list_sleep_events(self, since_iso: str, limit: int = 100) -> List[Dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM sleep_events WHERE event_ts >= ? ORDER BY event_ts ASC LIMIT ?",
+                (since_iso, limit),
+            ).fetchall()
+            return [self._row_to_sleep_event(r) for r in rows]
+
+    def get_open_sleep_session(self) -> Optional[Dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT * FROM sleep_sessions WHERE end_at IS NULL ORDER BY start_at DESC LIMIT 1").fetchone()
+            return self._row_to_sleep_session(row) if row else None
+
+    def get_latest_closed_sleep_session(self) -> Optional[Dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT * FROM sleep_sessions WHERE end_at IS NOT NULL ORDER BY end_at DESC LIMIT 1").fetchone()
+            return self._row_to_sleep_session(row) if row else None
+
+    def upsert_sleep_session(
+        self, session_id: str, start_at: str, end_at: Optional[str], duration_hours: Optional[float],
+        source: str, is_inferred: bool, confidence: str, wakes_count: int, wake_times: List[str], end_reason: str
+    ) -> None:
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """INSERT OR REPLACE INTO sleep_sessions 
+                   (id, start_at, end_at, duration_hours, source, is_inferred, confidence, wakes_count, wake_times, end_reason)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (session_id, start_at, end_at, duration_hours, source, int(is_inferred), confidence, wakes_count, json.dumps(wake_times), end_reason),
+            )
+
+    def close_sleep_session(self, session_id: str, end_at: str, duration_hours: float, end_reason: str) -> None:
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "UPDATE sleep_sessions SET end_at = ?, duration_hours = ?, end_reason = ? WHERE id = ?",
+                (end_at, duration_hours, end_reason, session_id),
+            )

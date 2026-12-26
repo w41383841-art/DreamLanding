@@ -113,6 +113,7 @@ struct StateSummaryResponse: Codable {
     let summaryText: String
     let weather: WeatherInfo?
     let home: HomeSummary?
+    let sleepStatus: SleepStatusInfo?
 
     enum CodingKeys: String, CodingKey {
         case updatedAt = "updated_at"
@@ -129,6 +130,7 @@ struct StateSummaryResponse: Codable {
         case summaryText = "summary_text"
         case weather
         case home
+        case sleepStatus = "sleep_status"
     }
 }
 
@@ -202,6 +204,58 @@ struct WeatherInfo: Codable {
         case tempMin = "temp_min"
         case tempMax = "temp_max"
         case precipProb = "precip_prob"
+    }
+}
+
+/// 睡眠/唤醒状态（服务端汇总：HealthKit 优先，否则手动标记 / 手机夜间静默推测）
+struct SleepLastNight: Codable {
+    let source: String?
+    let hours: Double?
+    let isInferred: Bool?
+    let confidence: String?
+    let startHm: String?
+    let endHm: String?
+    let wakesCount: Int?
+    let wakeHms: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case source, hours, confidence
+        case isInferred = "is_inferred"
+        case startHm = "start_hm"
+        case endHm = "end_hm"
+        case wakesCount = "wakes_count"
+        case wakeHms = "wake_hms"
+    }
+}
+
+struct SleepStatusInfo: Codable {
+    let enabled: Bool?
+    let state: String?
+    let isInferredState: Bool?
+    let stateSince: String?
+    let stateSinceHm: String?
+    let silentMinutes: Int?
+    let isCharging: Bool?
+    let lastNight: SleepLastNight?
+    let summaryLine: String?
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, state
+        case isInferredState = "is_inferred_state"
+        case stateSince = "state_since"
+        case stateSinceHm = "state_since_hm"
+        case silentMinutes = "silent_minutes"
+        case isCharging = "is_charging"
+        case lastNight = "last_night"
+        case summaryLine = "summary_line"
+    }
+
+    var stateLabel: String {
+        switch state {
+        case "asleep": return "已标记入睡"
+        case "probably_asleep": return "可能已睡着"
+        default: return "清醒中"
+        }
     }
 }
 
@@ -598,6 +652,191 @@ struct SmartHomeStateResponse: Codable {
     let status: String
     let message: String
     let devices: [SmartHomeDevice]
+}
+
+// MARK: - Smart Home Rooms View (GET /api/extensions/smarthome/rooms)
+
+struct SmartHomeRoomDevice: Codable, Identifiable, Hashable {
+    let entityId: String
+    let name: String
+    let state: String
+    let on: Bool
+    let isLight: Bool?
+    let available: Bool
+
+    var id: String { entityId }
+
+    enum CodingKeys: String, CodingKey {
+        case entityId = "entity_id"
+        case name, state, on
+        case isLight = "is_light"
+        case available
+    }
+}
+
+struct SmartHomeCover: Codable, Identifiable, Hashable {
+    let entityId: String
+    let name: String
+    let state: String
+    let kind: String
+    let position: Int?
+    let available: Bool
+
+    var id: String { entityId }
+
+    enum CodingKeys: String, CodingKey {
+        case entityId = "entity_id"
+        case name, state, kind, position, available
+    }
+
+    var kindLabel: String {
+        kind == "window_opener" ? "开窗器" : "窗帘"
+    }
+    var iconName: String {
+        kind == "window_opener" ? "window.vertical.open" : "curtains.closed"
+    }
+}
+
+struct SmartHomeRoom: Codable, Identifiable, Hashable {
+    let name: String
+    let lights: [SmartHomeRoomDevice]
+    let keys: [SmartHomeRoomDevice]
+    let covers: [SmartHomeCover]
+
+    var id: String { name }
+    var itemCount: Int { lights.count + keys.count + covers.count }
+}
+
+struct SmartHomeRoomsSummary: Codable, Hashable {
+    let lightsTotal: Int
+    let lightsOn: Int
+
+    enum CodingKeys: String, CodingKey {
+        case lightsTotal = "lights_total"
+        case lightsOn = "lights_on"
+    }
+}
+
+struct SmartHomePetkitButton: Codable, Identifiable, Hashable {
+    let entityId: String
+    let name: String
+    let state: String
+
+    var id: String { entityId }
+    enum CodingKeys: String, CodingKey {
+        case entityId = "entity_id"
+        case name, state
+    }
+}
+
+struct SmartHomePetkitSensors: Codable, Hashable {
+    let litterLevel: Int?
+    let litterWeight: Double?
+    let sandLack: Bool?
+    let wastebinFilled: Bool?
+    let toiletOccupied: Bool?
+    let weightError: Bool?
+    let n50Days: Int?
+    let n60Days: Int?
+    let timesUsed: Int?
+    let lastUsedBy: String?
+    let error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case litterLevel = "litter_level"
+        case litterWeight = "litter_weight"
+        case sandLack = "sand_lack"
+        case wastebinFilled = "wastebin_filled"
+        case toiletOccupied = "toilet_occupied"
+        case weightError = "weight_error"
+        case n50Days = "n50_days"
+        case n60Days = "n60_days"
+        case timesUsed = "times_used"
+        case lastUsedBy = "last_used_by"
+        case error
+    }
+
+    var alertMessages: [String] {
+        var list: [String] = []
+        if wastebinFilled == true { list.append("集便盒已满") }
+        if sandLack == true { list.append("猫砂不足") }
+        if weightError == true { list.append("称重异常") }
+        if let n50 = n50Days, n50 <= 0 { list.append("N50 除味已到期") }
+        if let n60 = n60Days, n60 == 0 { list.append("N60 除味已到期") }
+        if list.isEmpty, let err = error, !err.isEmpty { list.append(err) }
+        return list
+    }
+
+    var hasAlert: Bool { !alertMessages.isEmpty }
+}
+
+struct SmartHomePetkit: Codable, Hashable {
+    let maintenance: Bool
+    let buttons: [SmartHomePetkitButton]
+    let sensors: SmartHomePetkitSensors
+
+    func button(suffix: String) -> SmartHomePetkitButton? {
+        buttons.first { $0.entityId.hasSuffix(suffix) }
+    }
+}
+
+struct SmartHomeVacuum: Codable, Hashable {
+    let entityId: String
+    let state: String
+    let battery: Int?
+    let friendlyName: String
+
+    enum CodingKeys: String, CodingKey {
+        case entityId = "entity_id"
+        case state, battery
+        case friendlyName = "friendly_name"
+    }
+}
+
+struct SmartHomeClientConfig: Codable, Hashable {
+    let vacuumButtonPrefix: String?
+    let vacuumDefaultMode: String?
+    let wateringEntityId: String?
+    let wateringState: String?
+
+    enum CodingKeys: String, CodingKey {
+        case vacuumButtonPrefix = "vacuum_button_prefix"
+        case vacuumDefaultMode = "vacuum_default_mode"
+        case wateringEntityId = "watering_entity_id"
+        case wateringState = "watering_state"
+    }
+}
+
+struct SmartHomeRoomsResponse: Codable {
+    let ok: Bool
+    let configured: Bool
+    let generatedAt: String?
+    let rooms: [SmartHomeRoom]
+    let summary: SmartHomeRoomsSummary?
+    let petkit: SmartHomePetkit?
+    let vacuum: SmartHomeVacuum?
+    let vacuumCurrentRoom: String?
+    let clientConfig: SmartHomeClientConfig?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, configured
+        case generatedAt = "generated_at"
+        case rooms, summary, petkit, vacuum
+        case vacuumCurrentRoom = "vacuum_current_room"
+        case clientConfig = "client_config"
+    }
+}
+
+struct SmartHomeAllLightsOffResponse: Codable {
+    let ok: Bool
+    let turnedOff: Int
+    let candidates: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case ok
+        case turnedOff = "turned_off"
+        case candidates
+    }
 }
 
 // MARK: - 排班表 (Shifts)

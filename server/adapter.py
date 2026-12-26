@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from sleep_tracker import compute_sleep_status, record_report_activity
 from storage import DreamStorage
 from weather import fetch_weather, weather_summary_line
 
@@ -268,6 +269,16 @@ def ingest_report(
         signals=env["signals"],
         wake_events=wake_events,
     )
+    try:
+        record_report_activity(
+            storage,
+            env["signals"],
+            trigger_reason=env.get("trigger_reason", ""),
+            client_ts=env.get("ts"),
+            config=config,
+        )
+    except Exception:
+        pass
     return False, {"report_id": env["report_id"], "deduplicated": False, "wake_events": wake_events}
 
 
@@ -459,9 +470,9 @@ def build_clean_summary(
         if w_parts:
             date_suffix = f"（{wv['date']}）" if wv.get("date") else ""
             lines.append(f"最近锻炼：{' '.join(w_parts)}{date_suffix}")
-    sleep_sig = signals.get("health.sleep") or signals.get("sleep.last_night")
-    if sleep_sig and sleep_sig["status"] == "ok" and sleep_sig["value"]:
-        lines.append(f"昨晚睡眠：{sleep_sig['value'].get('hours')}小时")
+    sleep_status = compute_sleep_status(storage, signals=signals, config=config)
+    if sleep_status.get("summary_line"):
+        lines.append(sleep_status["summary_line"])
     cal_sig = signals.get("calendar.today")
     if cal_sig and cal_sig["status"] == "ok" and cal_sig["value"]:
         events = cal_sig["value"].get("events") or []
@@ -525,6 +536,7 @@ def build_clean_summary(
         "period_summary": period_summary,
         "shift_summary": shift_summary,
         "latest_mood": latest_mood,
+        "sleep_status": sleep_status,
         "companion_note": latest_note,
         "recent_wake_events": storage.get_recent_wake_events(limit=5),
         "summary_text": " | ".join(lines) if lines else "暂无状态上报",

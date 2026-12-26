@@ -30,8 +30,9 @@ A self-hosted **iOS + Python companion dashboard** designed to connect your phon
 - **Parcels & Pickup Codes (`POST /api/parcels`, `POST /api/parcels/ingest_sms`)** — Track courier pickup codes with automatic OTP filtering. On macOS, an optional read-only `~/Library/Messages/chat.db` watcher ingests forwarded courier SMS automatically.
 - **Todos (`GET/POST/PATCH/DELETE /api/todos`)** — Lightweight daily task list synced with your companion.
 - **Periods & HealthKit Sync (`GET/POST /api/periods`, `POST /api/periods/sync`)** — Bidirectional Apple HealthKit menstrual flow sync plus read-only steps/sleep/heart-rate snapshots.
-- **Shift Schedule (`GET/POST /api/shifts`, `POST /api/shifts/bulk`)** — Dynamic weekly/multi-week roster storage with on-device Vision OCR parsing.
-- **Optional Smart Home (`GET /api/extensions/smarthome`)** — Config-driven Home Assistant adapter with a deny-by-default write guardrail (`guard_write`) and optional sunset auto-lights on arrival.
+- **Phone-Based Sleep Inference (`GET /api/sleep/status`, `POST /api/sleep/signal`)** — HealthKit-first, phone-inference fallback (no watch required). Supports in-app active pings, manual Sleep/Wake buttons, nighttime inactivity inference, and optional iOS Shortcuts automations; see [`docs/SHORTCUTS_SLEEP.md`](./docs/SHORTCUTS_SLEEP.md).
+- **Shift Schedule (`GET/POST /api/shifts`, `POST /api/shifts/bulk`)** — Dynamic weekly/multi-week roster storage with on-device Vision OCR parsing. *(Ships with a **doctor/hospital shift schedule** as an example; edit the labels/colors to fit your own job.)*
+- **Optional Smart Home (`GET /api/extensions/smarthome`, `GET /api/extensions/smarthome/rooms`, `POST /api/extensions/smarthome/all_lights_off`)** — Config-driven Home Assistant adapter (room template at `server/data/smarthome_rooms.example.json`) with a deny-by-default write guardrail (`guard_write`), room-grouped lights/covers, optional pet litter & robot vacuum controls, and sunset auto-lights on arrival.
 - **Fully Rebrandable** — All companion names, tab titles, copy, bundle IDs, and App Groups live in one file: [`ios/DreamLanding/Models/AppBranding.swift`](./ios/DreamLanding/Models/AppBranding.swift).
 
 ---
