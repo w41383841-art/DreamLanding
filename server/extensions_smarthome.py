@@ -832,7 +832,8 @@ def get_smarthome_rooms(config: Dict[str, Any]) -> Dict[str, Any]:
         nm = str((states[eid].get("attributes") or {}).get("friendly_name") or eid)
         st = _ent_state(states, eid)
         if "maintenance_exit" in low:
-            maintenance_active = st not in ("unavailable", "unknown")
+            # HA button entities report "unknown" when ready-to-press (before first press) and "unavailable" when disabled.
+            maintenance_active = st.strip().lower() not in ("", "unavailable", "none")
         petkit.append({"entity_id": eid, "name": nm, "state": st})
 
     # Optional robot vacuum matched by config["hass"]["vacuum_keyword"] (or first vacuum.* entity)
