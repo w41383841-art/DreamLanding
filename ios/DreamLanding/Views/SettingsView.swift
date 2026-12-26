@@ -764,7 +764,7 @@ struct MapCoordinatePickerSheet: View {
         self.title = title
         self.initialCenter = initialCenter
         self.onConfirm = onConfirm
-        let center = initialCenter ?? CLLocationCoordinate2D(latitude: 30.6586, longitude: 104.0648)
+        let center = initialCenter ?? CLLocationCoordinate2D(latitude: 39.9042, longitude: 116.4074)  // neutral default map center
         _region = State(initialValue: MKCoordinateRegion(
             center: center,
             span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
