@@ -33,3 +33,11 @@ build/
 *.local.xcconfig
 _work/
 _trash/
+
+# Android build outputs
+android/.gradle/
+android/app/build/
+android/local.properties
+android/build/
+*.apk
+server/logs/

@@ -62,13 +62,27 @@ class DreamHandler(BaseHTTPRequestHandler):
             raise ValueError("JSON body must be an object")
         return obj
 
-    def _authorized(self) -> bool:
-        expected = self.ctx["token"]
+    def _identify_caller(self) -> Optional[tuple[str, Optional[str]]]:
         auth = self.headers.get("Authorization", "")
         if not auth.startswith("Bearer "):
-            return False
+            return None
         got = auth[7:].strip()
-        return hmac.compare_digest(got, expected)
+        if not got:
+            return None
+        # Owner / full bearer token (backward compatible)
+        expected = self.ctx["token"]
+        if hmac.compare_digest(got, expected):
+            return ("owner", None)
+        # Optional per-agent tokens: {"sylus": "...", "caleb": "..."}
+        agent_tokens = self.ctx.get("agent_tokens") or {}
+        for aid, tok in agent_tokens.items():
+            tok_s = str(tok or "").strip()
+            if tok_s and hmac.compare_digest(got, tok_s):
+                return ("agent", str(aid).strip().lower())
+        return None
+
+    def _authorized(self) -> bool:
+        return self._identify_caller() is not None
 
     def _require_auth(self) -> bool:
         if not self._authorized():
@@ -96,7 +110,30 @@ class DreamHandler(BaseHTTPRequestHandler):
             items = storage.list_parcels(status=status, archive_days=archive_days)
             self._send_json(200, {"items": items, "count": len(items)})
         elif path == "/api/note":
-            self._send_json(200, {"note": storage.get_latest_companion_note()})
+            duty = storage.get_duty_status()
+            self._send_json(
+                200,
+                {
+                    "note": storage.get_latest_companion_note(agent_id=duty["on_duty"], channel="duty"),
+                    "duty": duty,
+                    "mailbox_unread_count": duty["mailbox_unread"],
+                },
+            )
+        elif path == "/api/duty":
+            self._send_json(200, storage.get_duty_status())
+        elif path == "/api/mailbox":
+            qs = parse_qs(parsed.query)
+            unread_only = (qs.get("unread_only") or ["0"])[0] in ("1", "true", "yes")
+            aid = (qs.get("agent_id") or [None])[0]
+            items = storage.list_mailbox_notes(unread_only=unread_only, agent_id=aid)
+            self._send_json(
+                200,
+                {
+                    "items": items,
+                    "count": len(items),
+                    "unread_count": storage.count_unread_mailbox(agent_id=aid),
+                },
+            )
         elif path == "/api/todos":
             qs = parse_qs(parsed.query)
             inc = (qs.get("include_done") or ["1"])[0] != "0"
@@ -209,8 +246,46 @@ class DreamHandler(BaseHTTPRequestHandler):
             if not msg:
                 self._send_json(422, {"error": "message is required"})
                 return
-            saved = storage.set_companion_note(msg)
-            self._send_json(201, {"ok": True, "note": saved})
+            caller = self._identify_caller()
+            if caller and caller[0] == "agent" and caller[1]:
+                agent_id = caller[1]
+            else:
+                raw_aid = str(body.get("agent_id") or body.get("from_agent") or "sylus").strip().lower()
+                agent_id = raw_aid if raw_aid in ("sylus", "caleb") else "sylus"
+            duty = storage.get_duty_status()
+            channel = "duty" if agent_id == duty["on_duty"] else "mailbox"
+            saved = storage.set_companion_note(msg, agent_id=agent_id, channel=channel)
+            self._send_json(
+                201,
+                {
+                    "ok": True,
+                    "note": saved,
+                    "routed_to": channel,
+                    "duty": storage.get_duty_status(),
+                },
+            )
+        elif path == "/api/duty/override":
+            raw_aid = body.get("agent_id")
+            try:
+                duty = storage.set_duty_override(str(raw_aid) if raw_aid is not None else "auto")
+                self._send_json(200, {"ok": True, "duty": duty})
+            except ValueError as e:
+                self._send_json(422, {"error": str(e)})
+        elif path == "/api/mailbox/read":
+            note_id = body.get("id")
+            aid = body.get("agent_id")
+            updated = storage.mark_mailbox_read(
+                note_id=int(note_id) if note_id is not None else None,
+                agent_id=str(aid) if aid else None,
+            )
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "marked_read": updated,
+                    "unread_count": storage.count_unread_mailbox(),
+                },
+            )
         elif path == "/api/todos":
             title = str(body.get("title", "")).strip()
             if not title:
@@ -453,6 +528,7 @@ def create_server(config: Dict[str, Any], db_override: Optional[Path] = None) ->
     srv.app_ctx = {  # type: ignore[attr-defined]
         "config": config,
         "token": str(config["bearer_token"]),
+        "agent_tokens": config.get("agent_tokens") if isinstance(config.get("agent_tokens"), dict) else {},
         "storage": storage,
         "watcher": watcher,
     }

@@ -85,6 +85,9 @@ class DreamStorage:
                 CREATE TABLE IF NOT EXISTS companion_notes (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     message TEXT NOT NULL,
+                    agent_id TEXT NOT NULL DEFAULT 'sylus',
+                    channel TEXT NOT NULL DEFAULT 'duty',
+                    is_read INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
                     read_at TEXT
                 );
@@ -159,6 +162,17 @@ class DreamStorage:
                 );
                 """
             )
+            # Safe additive migrations for companion_notes (multi-agent duty & mailbox)
+            cols = {
+                str(r["name"])
+                for r in conn.execute("PRAGMA table_info(companion_notes)").fetchall()
+            }
+            if "agent_id" not in cols:
+                conn.execute("ALTER TABLE companion_notes ADD COLUMN agent_id TEXT NOT NULL DEFAULT 'sylus'")
+            if "channel" not in cols:
+                conn.execute("ALTER TABLE companion_notes ADD COLUMN channel TEXT NOT NULL DEFAULT 'duty'")
+            if "is_read" not in cols:
+                conn.execute("ALTER TABLE companion_notes ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0")
 
     def get_meta(self, key: str) -> Optional[str]:
         with self._lock, self._connect() as conn:
@@ -434,20 +448,144 @@ class DreamStorage:
             row = conn.execute("SELECT * FROM mood_notes ORDER BY id DESC LIMIT 1").fetchone()
             return dict(row) if row else None
 
-    def set_companion_note(self, message: str) -> Dict[str, Any]:
+    def set_companion_note(
+        self,
+        message: str,
+        agent_id: str = "sylus",
+        channel: str = "duty",
+    ) -> Dict[str, Any]:
         now = utc_now_iso()
+        aid = (agent_id or "sylus").strip().lower()
+        ch = "mailbox" if channel == "mailbox" else "duty"
+        is_read = 1 if ch == "duty" else 0
         with self._lock, self._connect() as conn:
             cur = conn.execute(
-                "INSERT INTO companion_notes (message, created_at) VALUES (?, ?)",
-                (message.strip(), now),
+                "INSERT INTO companion_notes (message, agent_id, channel, is_read, created_at) VALUES (?, ?, ?, ?, ?)",
+                (message.strip(), aid, ch, is_read, now),
             )
             row = conn.execute("SELECT * FROM companion_notes WHERE id = ?", (cur.lastrowid,)).fetchone()
             return dict(row)
 
-    def get_latest_companion_note(self) -> Optional[Dict[str, Any]]:
+    def get_latest_companion_note(
+        self,
+        agent_id: Optional[str] = None,
+        channel: Optional[str] = "duty",
+    ) -> Optional[Dict[str, Any]]:
+        clauses = []
+        params: List[Any] = []
+        if channel:
+            clauses.append("channel = ?")
+            params.append(channel)
+        if agent_id:
+            clauses.append("agent_id = ?")
+            params.append(agent_id.strip().lower())
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with self._lock, self._connect() as conn:
-            row = conn.execute("SELECT * FROM companion_notes ORDER BY id DESC LIMIT 1").fetchone()
+            row = conn.execute(
+                f"SELECT * FROM companion_notes {where} ORDER BY id DESC LIMIT 1",
+                tuple(params),
+            ).fetchone()
             return dict(row) if row else None
+
+    def list_mailbox_notes(
+        self,
+        unread_only: bool = False,
+        agent_id: Optional[str] = None,
+        limit: int = 30,
+    ) -> List[Dict[str, Any]]:
+        clauses = ["channel = 'mailbox'"]
+        params: List[Any] = []
+        if unread_only:
+            clauses.append("is_read = 0")
+        if agent_id:
+            clauses.append("agent_id = ?")
+            params.append(agent_id.strip().lower())
+        params.append(max(1, min(int(limit), 100)))
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM companion_notes WHERE {' AND '.join(clauses)} ORDER BY id DESC LIMIT ?",
+                tuple(params),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def count_unread_mailbox(self, agent_id: Optional[str] = None) -> int:
+        clauses = ["channel = 'mailbox'", "is_read = 0"]
+        params: List[Any] = []
+        if agent_id:
+            clauses.append("agent_id = ?")
+            params.append(agent_id.strip().lower())
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                f"SELECT COUNT(*) AS cnt FROM companion_notes WHERE {' AND '.join(clauses)}",
+                tuple(params),
+            ).fetchone()
+            return int(row["cnt"]) if row else 0
+
+    def mark_mailbox_read(
+        self,
+        note_id: Optional[int] = None,
+        agent_id: Optional[str] = None,
+    ) -> int:
+        now = utc_now_iso()
+        clauses = ["channel = 'mailbox'", "is_read = 0"]
+        params: List[Any] = [now]
+        if note_id is not None:
+            clauses.append("id = ?")
+            params.append(int(note_id))
+        if agent_id:
+            clauses.append("agent_id = ?")
+            params.append(agent_id.strip().lower())
+        with self._lock, self._connect() as conn:
+            cur = conn.execute(
+                f"UPDATE companion_notes SET is_read = 1, read_at = ? WHERE {' AND '.join(clauses)}",
+                tuple(params),
+            )
+            return int(cur.rowcount or 0)
+
+    # ---- Multi-character duty rotation (odd/even day + today-only override) ----
+    @staticmethod
+    def _scheduled_agent_for_day(day_obj: Any) -> str:
+        # Odd day -> sylus (秦彻), Even day -> caleb (夏以昼)
+        return "sylus" if (day_obj.day % 2 == 1) else "caleb"
+
+    def get_duty_status(self, today_str: Optional[str] = None) -> Dict[str, Any]:
+        from datetime import date as _date
+
+        today = _date.fromisoformat(today_str) if today_str else _date.today()
+        t_str = today.isoformat()
+        scheduled = self._scheduled_agent_for_day(today)
+        ov_date = self.get_meta("duty_override_date")
+        ov_agent = (self.get_meta("duty_override_agent") or "").strip().lower()
+        is_override = (ov_date == t_str) and (ov_agent in ("sylus", "caleb"))
+        on_duty = ov_agent if is_override else scheduled
+        return {
+            "today": t_str,
+            "on_duty": on_duty,
+            "scheduled": scheduled,
+            "is_override": is_override,
+            "rule": "odd_sylus_even_caleb",
+            "agents": {
+                "sylus": {"id": "sylus", "name": "秦彻", "short": "彻"},
+                "caleb": {"id": "caleb", "name": "夏以昼", "short": "昼"},
+            },
+            "mailbox_unread": self.count_unread_mailbox(),
+        }
+
+    def set_duty_override(self, agent_id: Optional[str], today_str: Optional[str] = None) -> Dict[str, Any]:
+        from datetime import date as _date
+
+        today = _date.fromisoformat(today_str) if today_str else _date.today()
+        t_str = today.isoformat()
+        aid = (agent_id or "").strip().lower()
+        if aid in ("", "auto", "none", "clear"):
+            self.set_meta("duty_override_date", "")
+            self.set_meta("duty_override_agent", "")
+        elif aid in ("sylus", "caleb"):
+            self.set_meta("duty_override_date", t_str)
+            self.set_meta("duty_override_agent", aid)
+        else:
+            raise ValueError("agent_id must be 'sylus', 'caleb', or 'auto'")
+        return self.get_duty_status(today_str=t_str)
 
     # ---- Todos ----
     @staticmethod

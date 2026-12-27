@@ -386,7 +386,11 @@ def build_clean_summary(
     signals = storage.get_all_signals()
     pending = storage.list_parcels(status="pending", archive_days=archive_days)
     latest_mood = storage.get_latest_mood()
-    latest_note = storage.get_latest_companion_note()
+    duty_status = storage.get_duty_status()
+    on_duty_agent = duty_status["on_duty"]
+    latest_note = storage.get_latest_companion_note(agent_id=on_duty_agent, channel="duty")
+    mailbox_unread = duty_status["mailbox_unread"]
+    mailbox_preview = storage.list_mailbox_notes(unread_only=False, limit=3)
     last_meta = storage.get_last_report_meta()
     todos = storage.list_todos(include_done=True)
     pending_todos_count = sum(1 for t in todos if not t["done"])
@@ -537,7 +541,10 @@ def build_clean_summary(
         "shift_summary": shift_summary,
         "latest_mood": latest_mood,
         "sleep_status": sleep_status,
+        "duty": duty_status,
         "companion_note": latest_note,
+        "mailbox_unread_count": mailbox_unread,
+        "mailbox_preview": mailbox_preview,
         "recent_wake_events": storage.get_recent_wake_events(limit=5),
         "summary_text": " | ".join(lines) if lines else "暂无状态上报",
     }
