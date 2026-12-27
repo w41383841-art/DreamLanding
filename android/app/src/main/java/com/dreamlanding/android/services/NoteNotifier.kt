@@ -17,8 +17,8 @@ import com.dreamlanding.android.data.CompanionNote
 import com.dreamlanding.android.data.ConfigStore
 
 object NoteNotifier {
-    const val CHANNEL_NOTES = "guichu_companion_notes"
-    const val CHANNEL_SERVICE = "guichu_background_sync"
+    const val CHANNEL_NOTES = "dreamlanding_companion_notes"
+    const val CHANNEL_SERVICE = "dreamlanding_background_sync"
     private const val NOTE_NOTIFICATION_BASE_ID = 4100
 
     fun ensureChannels(context: Context) {
@@ -31,7 +31,7 @@ object NoteNotifier {
                         "小纸条与关怀消息",
                         NotificationManager.IMPORTANCE_HIGH
                     ).apply {
-                        description = "秦彻与夏以昼的主动小纸条和关怀提醒（替代 WxPusher）"
+                        description = "来自伴侣的主动小纸条和关怀提醒"
                         enableVibration(true)
                     }
                 )
@@ -40,7 +40,7 @@ object NoteNotifier {
                 mgr.createNotificationChannel(
                     NotificationChannel(
                         CHANNEL_SERVICE,
-                        "归处后台接收",
+                        "后台接收小纸条",
                         NotificationManager.IMPORTANCE_MIN
                     ).apply {
                         description = "保持轻量接收小纸条通知"
@@ -56,18 +56,12 @@ object NoteNotifier {
         val key = "${note.updatedAt}|${note.message.take(32)}"
         val lastKey = config.lastNotifiedNoteKey
         if (key == lastKey) return
-        // First time seeing a note ever: save it silently so opening app doesn't spam an old note
         if (lastKey.isBlank()) {
             config.lastNotifiedNoteKey = key
             return
         }
         config.lastNotifiedNoteKey = key
-
-        val sender = when (senderHint?.lowercase()) {
-            "caleb", "xia_yizhou", "夏以昼" -> "夏以昼"
-            "sylus", "qin_che", "秦彻" -> "秦彻"
-            else -> config.companionName.ifBlank { "秦彻" }
-        }
+        val sender = config.companionName.ifBlank { "秦彻" }
         showNoteNotification(context, "$sender · 小纸条", note.message, key.hashCode())
     }
 
@@ -83,9 +77,7 @@ object NoteNotifier {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val pending = PendingIntent.getActivity(
-            context,
-            0,
-            openIntent,
+            context, 0, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notif = NotificationCompat.Builder(context, CHANNEL_NOTES)

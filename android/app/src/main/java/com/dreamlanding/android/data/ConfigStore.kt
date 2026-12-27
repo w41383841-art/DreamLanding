@@ -9,7 +9,7 @@ class ConfigStore(context: Context) {
         context.applicationContext.getSharedPreferences("dreamlanding_prefs", Context.MODE_PRIVATE)
 
     var serverUrl: String
-        get() = prefs.getString("server_url", "http://100.127.149.116:8795")?.trim()?.trimEnd('/') ?: ""
+        get() = prefs.getString("server_url", "")?.trim()?.trimEnd('/') ?: ""
         set(value) = prefs.edit().putString("server_url", value.trim().trimEnd('/')).apply()
 
     var bearerToken: String
@@ -21,14 +21,14 @@ class ConfigStore(context: Context) {
         set(value) = prefs.edit().putString("companion_name", value.ifBlank { "秦彻" }).apply()
 
     var userName: String
-        get() = prefs.getString("user_name", "宁儿") ?: "宁儿"
-        set(value) = prefs.edit().putString("user_name", value.ifBlank { "宁儿" }).apply()
+        get() = prefs.getString("user_name", "你") ?: "你"
+        set(value) = prefs.edit().putString("user_name", value.ifBlank { "你" }).apply()
 
     var deviceId: String
         get() {
             val existing = prefs.getString("device_id", null)
             if (!existing.isNullOrBlank()) return existing
-            val created = "xiaomi-17-${UUID.randomUUID().toString().take(8)}"
+            val created = "android-${UUID.randomUUID().toString().take(8)}"
             prefs.edit().putString("device_id", created).apply()
             return created
         }
@@ -51,11 +51,11 @@ class ConfigStore(context: Context) {
         set(value) = prefs.edit().putString("default_place_name", value.ifBlank { "家" }).apply()
 
     var defaultCycleDays: Int
-        get() = prefs.getInt("default_cycle_days", 26).coerceIn(15, 60)
+        get() = prefs.getInt("default_cycle_days", 28).coerceIn(15, 60)
         set(value) = prefs.edit().putInt("default_cycle_days", value.coerceIn(15, 60)).apply()
 
     var defaultPeriodDays: Int
-        get() = prefs.getInt("default_period_days", 4).coerceIn(1, 14)
+        get() = prefs.getInt("default_period_days", 5).coerceIn(1, 14)
         set(value) = prefs.edit().putInt("default_period_days", value.coerceIn(1, 14)).apply()
 
     var showOvulation: Boolean
@@ -97,9 +97,8 @@ class ConfigStore(context: Context) {
         prefs.edit().putStringSet("scanned_sms_ids", merged).apply()
     }
 
-    // Cached values for offline display & home screen widget
     var cachedNote: String
-        get() = prefs.getString("cached_note", "还没有新小纸条，打开 App 点刷新看看") ?: ""
+        get() = prefs.getString("cached_note", "还没有新小纸条，打开 App 填好服务端地址和 Token 后刷新") ?: ""
         set(value) = prefs.edit().putString("cached_note", value).apply()
 
     var cachedParcelsCount: Int

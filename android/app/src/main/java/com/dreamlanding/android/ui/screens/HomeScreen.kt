@@ -2,8 +2,6 @@ package com.dreamlanding.android.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -17,31 +15,28 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
 import com.dreamlanding.android.R
 import com.dreamlanding.android.data.ConfigStore
 import com.dreamlanding.android.data.DreamApiClient
-import com.dreamlanding.android.data.MailboxNote
 import com.dreamlanding.android.data.SummaryState
 import com.dreamlanding.android.services.DeviceTelemetry
 import com.dreamlanding.android.services.HealthConnectReader
 import com.dreamlanding.android.services.NoteNotifier
-import com.dreamlanding.android.services.SmsInboxScanner
 import com.dreamlanding.android.ui.components.AnimatedGifSticker
 import com.dreamlanding.android.ui.theme.*
 import com.dreamlanding.android.widget.DreamWidgetProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 @Composable
 fun HomeScreen(
@@ -59,67 +54,23 @@ fun HomeScreen(
     var statusMsg by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
-    var showMailbox by remember { mutableStateOf(false) }
-    var mailboxItems by remember { mutableStateOf<List<MailboxNote>>(emptyList()) }
-    var mailboxUnread by remember { mutableIntStateOf(0) }
-    var localDutyOverride by remember { mutableStateOf<String?>(null) }
     var pokeScale by remember { mutableStateOf(1f) }
-    var pokeRotate by remember { mutableStateOf(0f) }
     var pokeIndex by remember { mutableIntStateOf(0) }
     var pokeBubble by remember { mutableStateOf("") }
 
-    val scheduledByDate = remember {
-        if (LocalDate.now().dayOfMonth % 2 == 1) "sylus" else "caleb"
+    val pokeLines = remember {
+        listOf(
+            "嗯，在呢，别戳了。",
+            "今晚早点睡，听话。",
+            "累了就过来靠着。",
+            "梅菲斯特盯着你快递呢。"
+        )
     }
-    val onDutyAgent = localDutyOverride ?: summary?.duty?.onDuty ?: scheduledByDate
-    val isDutyOverride = if (localDutyOverride != null) {
-        true
-    } else {
-        summary?.duty?.isOverride ?: false
-    }
-    val palette = paletteForAgent(onDutyAgent)
-    val isCaleb = onDutyAgent == "caleb"
-
-    val pokeLines = remember(onDutyAgent) {
-        if (onDutyAgent == "caleb") {
-            listOf(
-                "回来啦？苹果给你留着呢。",
-                "别硬撑，累了跟哥说。",
-                "模型快装好了，再陪我一会儿。",
-                "有事随时叫我，一直在呢。"
-            )
-        } else {
-            listOf(
-                "嗯，在呢，别戳了。",
-                "今晚早点睡，听话。",
-                "累了就过来靠着。",
-                "梅菲斯特盯着你快递呢。"
-            )
-        }
-    }
-
-    // Soft breathing idle animation for Q-version Qin Che
-    val infiniteTransition = rememberInfiniteTransition(label = "chibi_breathe")
-    val breatheOffset by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = -8f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "breathe_y"
-    )
 
     val animatedPoke by animateFloatAsState(
         targetValue = pokeScale,
         animationSpec = spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow),
         label = "poke"
-    )
-
-    val animatedRotate by animateFloatAsState(
-        targetValue = pokeRotate,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
-        label = "poke_rot"
     )
 
     fun refresh(reportToo: Boolean = false) {
@@ -132,31 +83,22 @@ fun HomeScreen(
             try {
                 if (reportToo) {
                     val bat = DeviceTelemetry.getBatteryPercent(context)
-                    val resolvedPlace = DeviceTelemetry.resolveCurrentPlace(context, config)
+                    val place = DeviceTelemetry.resolveCurrentPlace(context, config)
                     val health = HealthConnectReader.readLatest(context)
                     api.reportState(
-                        placeName = resolvedPlace.placeName,
-                        isHome = resolvedPlace.isHome,
+                        placeName = place.placeName,
+                        isHome = place.isHome,
                         batteryPercent = bat,
-                        latApprox = resolvedPlace.latApprox,
-                        lonApprox = resolvedPlace.lonApprox,
+                        latApprox = place.latApprox,
+                        lonApprox = place.lonApprox,
                         steps = health.steps,
                         heartRate = health.heartRate,
                         sleepHours = health.sleepHours,
                         triggerReason = "manual_refresh"
                     )
-                    config.lastReportAtMs = System.currentTimeMillis()
-                    if (config.smsAutoCapture && SmsInboxScanner.hasReadSmsPermission(context)) {
-                        SmsInboxScanner.scanRecentInbox(context, config, api, hoursBack = 72L)
-                    }
                 }
                 summary = api.fetchSummary()
-                NoteNotifier.checkAndNotify(context, config, summary?.note, summary?.duty?.onDuty)
-                mailboxUnread = summary?.mailboxUnreadCount ?: 0
-                if (summary?.mailboxPreview?.isNotEmpty() == true && mailboxItems.isEmpty()) {
-                    mailboxItems = summary?.mailboxPreview.orEmpty()
-                }
-                localDutyOverride = null
+                NoteNotifier.checkAndNotify(context, config, summary?.note)
                 DreamWidgetProvider.refreshAll(context)
                 statusMsg = if (reportToo) "已同步状态" else ""
             } catch (e: Exception) {
@@ -167,62 +109,11 @@ fun HomeScreen(
         }
     }
 
-    fun switchDuty(targetAgent: String) {
-        val nextArg = if (isDutyOverride && onDutyAgent == targetAgent) null else targetAgent
-        val optimistic = nextArg ?: (summary?.duty?.scheduled ?: scheduledByDate)
-        localDutyOverride = optimistic
-        pokeBubble = ""
-        if (!config.isConfigured()) {
-            statusMsg = if (nextArg == null) "已恢复单双日轮班" else "今日已切换为${paletteForAgent(optimistic).displayName}"
-            return
-        }
-        scope.launch {
-            try {
-                api.setDutyOverride(nextArg)
-                summary = api.fetchSummary()
-                NoteNotifier.checkAndNotify(context, config, summary?.note, summary?.duty?.onDuty)
-                mailboxUnread = summary?.mailboxUnreadCount ?: 0
-                localDutyOverride = null
-                statusMsg = if (nextArg == null) "已恢复单双日轮班" else "今日临时切换：${paletteForAgent(optimistic).displayName}"
-            } catch (e: Exception) {
-                statusMsg = e.message ?: "切换失败"
-            }
-        }
-    }
-
-    fun toggleMailbox() {
-        val opening = !showMailbox
-        showMailbox = opening
-        if (opening && config.isConfigured()) {
-            scope.launch {
-                try {
-                    mailboxItems = api.fetchMailbox()
-                    if (mailboxUnread > 0) {
-                        mailboxUnread = api.markMailboxRead(null)
-                    }
-                } catch (_: Exception) {
-                }
-            }
-        }
-    }
-
     LaunchedEffect(Unit) {
-        if (config.isConfigured()) {
-            val stale = System.currentTimeMillis() - config.lastReportAtMs > 10 * 60_000L
-            refresh(reportToo = stale)
-        }
+        if (config.isConfigured()) refresh(false)
     }
 
-    // Pick sticker by on-duty character + live pose/sleep state
     val (chibiGifRes, chibiFallbackRes) = when {
-        isCaleb && (summary?.sleepStatus?.state == "asleep" || summary?.sleepStatus?.state == "probably_asleep") ->
-            R.raw.chibi_caleb_nap to R.drawable.chibi_caleb_nap
-        isCaleb && summary?.chibiPose == "busy" ->
-            R.raw.chibi_caleb_busy to R.drawable.chibi_caleb_busy
-        isCaleb && summary?.chibiPose == "parcel" ->
-            R.raw.chibi_caleb_parcel to R.drawable.chibi_caleb_parcel
-        isCaleb ->
-            R.raw.chibi_caleb_waiting to R.drawable.chibi_caleb_waiting
         summary?.sleepStatus?.state == "asleep" || summary?.sleepStatus?.state == "probably_asleep" ->
             R.raw.chibi_nap to R.drawable.chibi_nap
         summary?.chibiPose == "busy" ->
@@ -234,10 +125,6 @@ fun HomeScreen(
     }
 
     val heroTitle = when {
-        isCaleb && summary?.sleepStatus?.state == "asleep" -> "给你盖好被子，安心睡"
-        isCaleb && summary?.chibiPose == "busy" -> "在摆弄飞机模型呢"
-        isCaleb && (summary?.pendingParcelsCount ?: 0) > 0 -> "有 ${summary?.pendingParcelsCount} 件快递等你拿"
-        isCaleb -> "坐着等你回家吃苹果"
         summary?.sleepStatus?.state == "asleep" -> "陪你安静睡会儿"
         summary?.chibiPose == "busy" -> "在看点东西，随时叫我"
         (summary?.pendingParcelsCount ?: 0) > 0 -> "有 ${summary?.pendingParcelsCount} 件快递等你拿"
@@ -252,60 +139,16 @@ fun HomeScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Top Header (matches DreamLanding sketchbook aesthetic)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        // Header
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "归处",
-                    color = TextPrimary,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Hi ${config.userName} · ${palette.displayName}当班${if (isDutyOverride) "（临时）" else ""}",
-                    color = TextMuted,
-                    fontSize = 13.sp
-                )
-            }
-            // Compact today-only duty toggle pill (彻 / 昼)
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = CardSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, DividerSubtle),
-                modifier = Modifier.padding(end = 8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    listOf("sylus" to "彻", "caleb" to "昼").forEach { (aid, short) ->
-                        val active = onDutyAgent == aid
-                        val p = paletteForAgent(aid)
-                        Surface(
-                            onClick = { switchDuty(aid) },
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (active) p.accent else Color.Transparent
-                        ) {
-                            Text(
-                                text = short,
-                                color = if (active) Color.White else TextMuted,
-                                fontSize = 12.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-                }
+                Text("梦境登陆", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("Hi ${config.userName} · ${config.companionName}在线", color = TextMuted, fontSize = 13.sp)
             }
             Surface(
                 onClick = { refresh(false) },
                 shape = CircleShape,
                 color = CardSurface,
-                tonalElevation = 1.dp,
                 border = androidx.compose.foundation.BorderStroke(1.dp, DividerSubtle),
                 modifier = Modifier.size(42.dp)
             ) {
@@ -328,16 +171,16 @@ fun HomeScreen(
                 ) {
                     Icon(Icons.Rounded.Link, contentDescription = null, tint = AccentAmber, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("请先在「设置」页填入 Mac 服务端地址与 Token", color = TextPrimary, fontSize = 13.sp)
+                    Text("请先在「设置」页填入服务端地址与 Token", color = TextPrimary, fontSize = 13.sp)
                 }
             }
         }
 
-        // Hero Companion Card with breathing Q-version sticker + expandable details
+        // Hero Companion Card
         PastelStripedCard(
-            baseColor = palette.heroBase,
-            stripeColor = palette.heroStripe,
-            borderColor = palette.heroBorder,
+            baseColor = PastelMistBlue,
+            stripeColor = PastelMistBlueStripe,
+            borderColor = Color(0x206E8090),
             cornerRadius = 24.dp
         ) {
             Column(
@@ -346,33 +189,18 @@ fun HomeScreen(
                     .padding(start = 18.dp, end = 12.dp, top = 16.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1.05f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color.White.copy(alpha = 0.82f)
-                        ) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1.05f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.78f)) {
                             Text(
-                                text = "✦ ${palette.displayName} · 今日当班",
-                                color = palette.accent,
+                                text = "✦ ${config.companionName} · 今日状态",
+                                color = AccentCrimson,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
-                        Text(
-                            text = heroTitle,
-                            color = TextPrimary,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 26.sp
-                        )
+                        Text(heroTitle, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
                         val quickPlace = summary?.placeName?.ifBlank { config.defaultPlaceName } ?: config.defaultPlaceName
                         val quickWeather = summary?.weather?.summaryLine.orEmpty()
                         Text(
@@ -391,14 +219,14 @@ fun HomeScreen(
                         ) {
                             Text(
                                 text = if (showDetails) "收起详情" else "展开详情",
-                                color = palette.accent,
+                                color = AccentCrimson,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Icon(
                                 imageVector = if (showDetails) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = palette.accent,
+                                tint = AccentCrimson,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -406,7 +234,7 @@ fun HomeScreen(
                             onClick = { refresh(true) },
                             enabled = !loading,
                             shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = palette.accentDark),
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentCrimsonDark),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
                         ) {
                             Text(if (loading) "同步中…" else "同步状态", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -423,13 +251,10 @@ fun HomeScreen(
                                 pokeIndex = (pokeIndex + 1) % pokeLines.size
                                 pokeBubble = pokeLines[pokeIndex]
                                 scope.launch {
-                                    pokeScale = 1.20f
-                                    pokeRotate = -8f
-                                    delay(130)
-                                    pokeRotate = 8f
+                                    pokeScale = 1.18f
+                                    delay(140)
                                     pokeScale = 0.94f
-                                    delay(130)
-                                    pokeRotate = 0f
+                                    delay(120)
                                     pokeScale = 1f
                                     delay(2200)
                                     pokeBubble = ""
@@ -437,27 +262,14 @@ fun HomeScreen(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (chibiGifRes != 0) {
-                            AnimatedGifSticker(
-                                gifResId = chibiGifRes,
-                                fallbackDrawableId = chibiFallbackRes,
-                                contentDescription = "Q版${palette.displayName}动图",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .scale(animatedPoke)
-                            )
-                        } else {
-                            Image(
-                                painter = painterResource(id = chibiFallbackRes),
-                                contentDescription = "Q版${palette.displayName}",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .offset(y = breatheOffset.dp)
-                                    .rotate(animatedRotate)
-                                    .scale(animatedPoke)
-                            )
-                        }
+                        AnimatedGifSticker(
+                            gifResId = chibiGifRes,
+                            fallbackDrawableId = chibiFallbackRes,
+                            contentDescription = "Q版秦彻动图",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .scale(animatedPoke)
+                        )
                         if (pokeBubble.isNotBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
@@ -469,7 +281,7 @@ fun HomeScreen(
                             ) {
                                 Text(
                                     text = pokeBubble,
-                                    color = palette.accent,
+                                    color = AccentCrimson,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -479,21 +291,16 @@ fun HomeScreen(
                     }
                 }
 
-                // Expandable all-in-one details panel (like 梦梦's dropdown!)
                 AnimatedVisibility(visible = showDetails) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = Color.White.copy(alpha = 0.78f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             val s = summary
-                            val batText = s?.batteryPercent?.let { "${it}%" } ?: "未上报"
                             DetailBullet("位置：${s?.placeName?.ifBlank { config.defaultPlaceName } ?: config.defaultPlaceName}")
-                            DetailBullet("电量：$batText")
+                            DetailBullet("电量：${s?.batteryPercent?.let { "${it}%" } ?: "未上报"}")
                             DetailBullet("今日步数：${s?.steps?.toString() ?: "待接入"}")
                             DetailBullet("最近心率：${s?.heartRate?.let { "${it} bpm" } ?: "待接入"}")
                             DetailBullet("睡眠状态：${s?.sleepStatus?.displayLabel() ?: config.cachedSleepLabel}${s?.sleepHours?.let { "（昨晚 ${it} 小时）" } ?: ""}")
@@ -504,158 +311,32 @@ fun HomeScreen(
                             DetailBullet("明日排班：${s?.tomorrowShift?.ifBlank { "未填写" } ?: "未填写"}")
                             DetailBullet("天气：${s?.weather?.summaryLine?.ifBlank { "未获取" } ?: "未获取"}")
                             DetailBullet("家里：${s?.homeLine?.ifBlank { "未同步" } ?: "未同步"}")
-                            val syncHm = s?.updatedAt?.take(16)?.replace("T", " ").orEmpty()
-                            if (syncHm.isNotBlank()) {
-                                DetailBullet("上次同步：$syncHm")
-                            }
                         }
                     }
                 }
             }
         }
 
-        // Wide On-Duty Sticky Note Banner (right below Hero, above 2x2 grid) + Folded Mailbox
-        val offDutyPalette = paletteForAgent(if (onDutyAgent == "caleb") "sylus" else "caleb")
-        val noteText = summary?.note?.message?.takeIf { it.isNotBlank() }
-            ?: if (isCaleb) "今天轮到哥哥当班，还没塞新纸条，先好好吃饭。" else config.cachedNote
-        val noteTime = summary?.note?.updatedAt?.take(16)?.replace("T", " ").orEmpty()
+        // Wide sticky note card
         PastelStripedCard(
-            baseColor = palette.noteBase,
-            stripeColor = palette.noteStripe,
-            borderColor = palette.accent.copy(alpha = 0.22f),
+            baseColor = CardSurface,
+            stripeColor = PastelRoseStripe.copy(alpha = 0.35f),
+            borderColor = AccentCrimson.copy(alpha = 0.22f),
             cornerRadius = 22.dp
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = palette.accent.copy(alpha = 0.14f),
-                        modifier = Modifier.size(26.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Rounded.MailOutline,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "来自${palette.displayName}的小纸条",
-                        color = TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (noteTime.isNotBlank()) {
-                        Text(text = noteTime, color = TextMuted, fontSize = 10.sp)
-                    }
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.MailOutline, contentDescription = null, tint = AccentCrimson, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("来自${config.companionName}的小纸条", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(summary?.note?.updatedAt?.take(16)?.replace("T", " ").orEmpty(), color = TextMuted, fontSize = 10.sp)
                 }
                 Text(
-                    text = noteText,
+                    text = summary?.note?.message ?: config.cachedNote,
                     color = TextPrimary,
                     fontSize = 15.sp,
-                    lineHeight = 22.sp,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    lineHeight = 22.sp
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        onClick = { toggleMailbox() },
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.White.copy(alpha = 0.85f),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (mailboxUnread > 0) offDutyPalette.accent.copy(alpha = 0.55f) else DividerSubtle
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            if (mailboxUnread > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .background(offDutyPalette.accent, CircleShape)
-                                )
-                            }
-                            Text(
-                                text = if (showMailbox) "收起折角信箱" else if (mailboxUnread > 0) "折角信箱 · $mailboxUnread" else "折角信箱",
-                                color = if (mailboxUnread > 0) offDutyPalette.accent else TextMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Icon(
-                                imageVector = if (showMailbox) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                contentDescription = null,
-                                tint = if (mailboxUnread > 0) offDutyPalette.accent else TextMuted,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
-                }
-                AnimatedVisibility(visible = showMailbox) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White.copy(alpha = 0.80f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (mailboxItems.isEmpty()) {
-                                Text(
-                                    text = "折角信箱还是空的，非当班那天来的纸条会安静收在这里。",
-                                    color = TextMuted,
-                                    fontSize = 12.sp
-                                )
-                            } else {
-                                mailboxItems.take(6).forEach { m ->
-                                    val mp = paletteForAgent(m.agentId)
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                text = mp.displayName,
-                                                color = mp.accent,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Text(
-                                                text = m.createdAt.take(16).replace("T", " "),
-                                                color = TextMuted,
-                                                fontSize = 10.sp
-                                            )
-                                        }
-                                        Text(
-                                            text = m.message,
-                                            color = TextPrimary,
-                                            fontSize = 13.sp,
-                                            lineHeight = 19.sp
-                                        )
-                                    }
-                                    HorizontalDivider(color = DividerSubtle.copy(alpha = 0.6f))
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
 
@@ -700,46 +381,43 @@ fun HomeScreen(
             )
             val latestPeriodDate = summary?.latestPeriodDate.orEmpty()
             val predictedStr = summary?.predictedNextPeriod.orEmpty()
-            val cycleDaysCfg = config.defaultCycleDays
-            val periodDaysCfg = config.defaultPeriodDays
             val nextDate = try {
                 if (predictedStr.length >= 10) LocalDate.parse(predictedStr.take(10))
-                else if (latestPeriodDate.length >= 10) LocalDate.parse(latestPeriodDate.take(10)).plusDays(cycleDaysCfg.toLong())
+                else if (latestPeriodDate.length >= 10) LocalDate.parse(latestPeriodDate.take(10)).plusDays(config.defaultCycleDays.toLong())
                 else null
             } catch (_: Exception) { null }
-            val startDateParsed = try {
+            val startParsed = try {
                 if (latestPeriodDate.length >= 10) LocalDate.parse(latestPeriodDate.take(10)) else null
             } catch (_: Exception) { null }
             val todayLd = LocalDate.now()
-            val daysFromStart = startDateParsed?.let { java.time.temporal.ChronoUnit.DAYS.between(it, todayLd).toInt() }
-            val daysToNext = nextDate?.let { java.time.temporal.ChronoUnit.DAYS.between(todayLd, it).toInt() }
-            val periodBadge = when {
-                daysFromStart != null && daysFromStart in 0 until periodDaysCfg -> "第 ${daysFromStart + 1} 天"
-                daysToNext != null && daysToNext > 0 -> "剩 ${daysToNext} 天"
-                daysToNext == 0 -> "预计今天"
-                daysToNext != null && daysToNext < 0 -> "推迟 ${-daysToNext} 天"
+            val dFromStart = startParsed?.let { ChronoUnit.DAYS.between(it, todayLd).toInt() }
+            val dToNext = nextDate?.let { ChronoUnit.DAYS.between(todayLd, it).toInt() }
+            val pBadge = when {
+                dFromStart != null && dFromStart in 0 until config.defaultPeriodDays -> "第 ${dFromStart + 1} 天"
+                dToNext != null && dToNext > 0 -> "剩 $dToNext 天"
+                dToNext == 0 -> "预计今天"
+                dToNext != null && dToNext < 0 -> "推迟 ${-dToNext} 天"
                 else -> "未记录"
             }
-            val periodTitle = when {
-                daysFromStart != null && daysFromStart in 0 until periodDaysCfg -> "经期第 ${daysFromStart + 1} 天"
-                daysToNext != null && daysToNext > 0 -> "距下次 $daysToNext 天"
-                daysToNext == 0 -> "预计今天开始"
+            val pTitle = when {
+                dFromStart != null && dFromStart in 0 until config.defaultPeriodDays -> "经期第 ${dFromStart + 1} 天"
+                dToNext != null && dToNext > 0 -> "距下次 $dToNext 天"
+                dToNext == 0 -> "预计今天开始"
                 else -> "生理期"
             }
-            val periodSub = if (nextDate != null) "预计 ${nextDate.toString().substring(5)}" else "点进来记一下"
             SketchGridCard(
                 modifier = Modifier.weight(1f),
                 baseColor = PastelRose,
                 stripeColor = PastelRoseStripe,
                 icon = Icons.Rounded.Favorite,
-                badge = periodBadge,
-                title = periodTitle,
-                subtitle = periodSub,
+                badge = pBadge,
+                title = pTitle,
+                subtitle = if (nextDate != null) "预计 ${nextDate.toString().substring(5)}" else "点进来记一下",
                 onClick = onGoLife
             )
         }
 
-        // Dedicated live Health & Sleep strip
+        // Dedicated Health & Sleep Strip
         PastelStripedCard(
             baseColor = PastelMistBlue,
             stripeColor = PastelMistBlueStripe,
@@ -769,11 +447,10 @@ fun HomeScreen(
             }
         }
 
-        // Smart Home (Mi Home via Home Assistant) card
+        // SmartHome Card
         PastelStripedCard(
             baseColor = PastelWarmGold,
             stripeColor = PastelWarmGoldStripe,
-            borderColor = Color(0x22B38653),
             cornerRadius = 22.dp,
             onClick = onGoSmartHome
         ) {
@@ -787,35 +464,20 @@ fun HomeScreen(
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("小窝家居", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("米家 · Home Assistant 已接入", color = TextMuted, fontSize = 11.sp)
-                    }
-                    Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.85f)) {
-                        Text("已连接", color = StatusOk, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
+                        Text("可选接入 Home Assistant", color = TextMuted, fontSize = 11.sp)
                     }
                 }
                 Text(
-                    text = summary?.homeLine?.ifBlank { "点进来看看客厅、厨房、洗烘区的灯光与设备状态。" }
-                        ?: "点进来看看客厅、厨房、洗烘区的灯光与设备状态。",
+                    text = summary?.homeLine?.ifBlank { "点进来查看或配置你的智能家居。" }
+                        ?: "点进来查看或配置你的智能家居。",
                     color = TextMuted,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
+                    fontSize = 12.sp
                 )
             }
         }
 
         if (statusMsg.isNotBlank()) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = AccentCrimsonDark.copy(alpha = 0.08f),
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text(
-                    text = statusMsg,
-                    color = AccentCrimson,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                )
-            }
+            Text(statusMsg, color = AccentCrimson, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
@@ -861,13 +523,7 @@ private fun SketchGridCard(
                 }
                 Spacer(Modifier.weight(1f))
                 Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.85f)) {
-                    Text(
-                        text = badge,
-                        color = TextPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                    )
+                    Text(badge, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

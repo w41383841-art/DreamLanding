@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,10 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,7 +29,6 @@ import com.dreamlanding.android.ui.components.AnimatedGifSticker
 import com.dreamlanding.android.ui.theme.*
 import com.dreamlanding.android.widget.DreamWidgetProvider
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 @Composable
 fun ParcelsScreen(config: ConfigStore, api: DreamApiClient) {
@@ -44,20 +39,13 @@ fun ParcelsScreen(config: ConfigStore, api: DreamApiClient) {
     var showAdd by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf("") }
-    var onDutyAgent by remember {
-        mutableStateOf(if (LocalDate.now().dayOfMonth % 2 == 1) "sylus" else "caleb")
-    }
-    val isCaleb = onDutyAgent == "caleb"
-    val parcelGifRes = if (isCaleb) R.raw.chibi_caleb_parcel else R.raw.chibi_parcel
-    val parcelFallbackRes = if (isCaleb) R.drawable.chibi_caleb_parcel else R.drawable.chibi_parcel
 
     fun load() {
         if (!config.isConfigured()) return
         scope.launch {
             try {
                 items = api.fetchParcels()
-                val sum = api.fetchSummary()
-                sum.duty?.onDuty?.takeIf { it.isNotBlank() }?.let { onDutyAgent = it }
+                api.fetchSummary()
                 DreamWidgetProvider.refreshAll(context)
             } catch (e: Exception) {
                 statusMsg = e.message ?: "加载失败"
@@ -71,9 +59,7 @@ fun ParcelsScreen(config: ConfigStore, api: DreamApiClient) {
             scanning = true
             try {
                 val res = SmsInboxScanner.scanRecentInbox(context, config, api, hoursBack = 72L)
-                if (res.created > 0 || showIfEmpty) {
-                    statusMsg = res.message
-                }
+                if (res.created > 0 || showIfEmpty) statusMsg = res.message
                 items = api.fetchParcels()
                 api.fetchSummary()
                 DreamWidgetProvider.refreshAll(context)
@@ -135,7 +121,6 @@ fun ParcelsScreen(config: ConfigStore, api: DreamApiClient) {
             }
         }
 
-        // Cute banner with on-duty companion parcel animation!
         PastelStripedCard(baseColor = PastelWarmGold, stripeColor = PastelWarmGoldStripe) {
             Row(
                 modifier = Modifier
@@ -151,19 +136,15 @@ fun ParcelsScreen(config: ConfigStore, api: DreamApiClient) {
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (isCaleb) {
-                            "哥哥帮你盯着菜鸟、淘宝、拼多多、微信里的取件码，别落下了。"
-                        } else {
-                            "梅菲斯特会帮你把菜鸟、淘宝、拼多多、微信里的取件码叼回来。"
-                        },
+                        text = "梅菲斯特会帮你把菜鸟、淘宝、拼多多、微信里的取件码叼回来。",
                         color = TextMuted,
                         fontSize = 12.sp
                     )
                 }
                 AnimatedGifSticker(
-                    gifResId = parcelGifRes,
-                    fallbackDrawableId = parcelFallbackRes,
-                    contentDescription = if (isCaleb) "夏以昼接快递动图" else "梅菲斯特叼快递动图",
+                    gifResId = R.raw.chibi_parcel,
+                    fallbackDrawableId = R.drawable.chibi_parcel,
+                    contentDescription = "梅菲斯特叼快递动图",
                     modifier = Modifier.size(108.dp)
                 )
             }
@@ -197,9 +178,7 @@ fun ParcelsScreen(config: ConfigStore, api: DreamApiClient) {
                         },
                         shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentCrimsonDark)
-                    ) {
-                        Text("自动识别并入库")
-                    }
+                    ) { Text("自动识别并入库") }
                 }
             }
         }
@@ -218,16 +197,12 @@ fun ParcelsScreen(config: ConfigStore, api: DreamApiClient) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AnimatedGifSticker(
-                        gifResId = parcelGifRes,
-                        fallbackDrawableId = parcelFallbackRes,
-                        contentDescription = if (isCaleb) "夏以昼接快递动图" else "梅菲斯特叼快递动图",
+                        gifResId = R.raw.chibi_parcel,
+                        fallbackDrawableId = R.drawable.chibi_parcel,
+                        contentDescription = "梅菲斯特叼快递动图",
                         modifier = Modifier.size(124.dp)
                     )
-                    Text(
-                        if (isCaleb) "没有待取快递啦，哥哥都替你收好了" else "没有待取快递啦，已经替你收好了",
-                        color = TextMuted,
-                        fontSize = 13.sp
-                    )
+                    Text("没有待取快递啦，已经替你收好了", color = TextMuted, fontSize = 13.sp)
                 }
             }
         } else {

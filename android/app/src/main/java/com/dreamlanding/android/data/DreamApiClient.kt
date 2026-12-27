@@ -94,7 +94,7 @@ class DreamApiClient(private val config: ConfigStore) {
                         MailboxNote(
                             id = m.optInt("id"),
                             message = m.optString("message"),
-                            agentId = m.optString("agent_id", "caleb"),
+                            agentId = m.optString("agent_id", "sylus"),
                             isRead = m.optInt("is_read", 0) == 1 || m.optBoolean("is_read", false),
                             createdAt = m.optString("created_at")
                         )
@@ -221,7 +221,7 @@ class DreamApiClient(private val config: ConfigStore) {
                     MailboxNote(
                         id = m.optInt("id"),
                         message = m.optString("message"),
-                        agentId = m.optString("agent_id", "caleb"),
+                        agentId = m.optString("agent_id", "sylus"),
                         isRead = m.optInt("is_read", 0) == 1 || m.optBoolean("is_read", false),
                         createdAt = m.optString("created_at")
                     )

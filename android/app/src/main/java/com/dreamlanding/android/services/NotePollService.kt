@@ -17,7 +17,7 @@ import kotlinx.coroutines.*
 /**
  * Lightweight background poller that replaces WxPusher.
  * Checks DreamLanding /api/state/summary every 90s and raises a native Android
- * notification whenever a new companion note arrives from Qin Che or Caleb.
+ * notification whenever a new companion note arrives from Qin Che.
  */
 class NotePollService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -28,7 +28,7 @@ class NotePollService : Service() {
         NoteNotifier.ensureChannels(this)
         val notif = NotificationCompat.Builder(this, NoteNotifier.CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_launcher_dream)
-            .setContentTitle("归处正在后台接收小纸条")
+            .setContentTitle("梦境登陆正在后台接收小纸条")
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
