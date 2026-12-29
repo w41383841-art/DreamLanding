@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">梦境登陆 · 秦彻</string>
-    <string name="notif_listener_label">梦境登陆 · 取件码通知监听</string>
-    <string name="widget_name">梦境登陆 · 秦彻小纸条</string>
+    <string name="app_name">归处</string>
+    <string name="notif_listener_label">归处 · 取件码通知监听</string>
+    <string name="widget_name">归处 · 状态小纸条</string>
 </resources>

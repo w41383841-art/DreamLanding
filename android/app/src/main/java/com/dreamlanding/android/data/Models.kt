@@ -104,6 +104,53 @@ data class SmartHomeRoomsState(
     val rooms: List<SmartHomeRoom>
 )
 
+data class HeartRateSample(
+    val timeHm: String,
+    val bpm: Int
+)
+
+data class MiActivity(
+    val date: String,
+    val steps: Int,
+    val distanceMeters: Double?,
+    val activeKcal: Double?
+)
+
+data class MiHeartRate(
+    val latestBpm: Int,
+    val latestHm: String,
+    val restingBpm: Int?,
+    val minBpm: Int?,
+    val maxBpm: Int?,
+    val samples: List<HeartRateSample>
+)
+
+data class MiSleepMain(
+    val startHm: String,
+    val endHm: String,
+    val durationMinutes: Int,
+    val hours: Double,
+    val deepMinutes: Int,
+    val lightMinutes: Int,
+    val remMinutes: Int,
+    val awakeMinutes: Int
+)
+
+data class MiSleepNap(
+    val startHm: String,
+    val endHm: String,
+    val durationMinutes: Int
+)
+
+data class MiHealth(
+    val device: String,
+    val syncedAt: String,
+    val activity: MiActivity?,
+    val heartRate: MiHeartRate?,
+    val sleepMain: MiSleepMain?,
+    val sleepNap: MiSleepNap?
+)
+
 data class SummaryState(
     val updatedAt: String,
     val chibiPose: String,
@@ -126,5 +173,6 @@ data class SummaryState(
     val homeLine: String,
     val duty: DutyState? = null,
     val mailboxUnreadCount: Int = 0,
-    val mailboxPreview: List<MailboxNote> = emptyList()
+    val mailboxPreview: List<MailboxNote> = emptyList(),
+    val miHealth: MiHealth? = null
 )

@@ -17,9 +17,11 @@ import com.dreamlanding.android.data.CompanionNote
 import com.dreamlanding.android.data.ConfigStore
 
 object NoteNotifier {
-    const val CHANNEL_NOTES = "dreamlanding_companion_notes"
-    const val CHANNEL_SERVICE = "dreamlanding_background_sync"
-    private const val NOTE_NOTIFICATION_BASE_ID = 4100
+    const val CHANNEL_NOTES = "guichu_companion_notes"
+    const val CHANNEL_SERVICE = "guichu_background_sync"
+    private const val NOTE_NOTIFICATION_SYLUS_ID = 4101
+    private const val NOTE_NOTIFICATION_CALEB_ID = 4102
+    private const val STUDY_NOTIFICATION_ID = 4201
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -31,7 +33,7 @@ object NoteNotifier {
                         "小纸条与关怀消息",
                         NotificationManager.IMPORTANCE_HIGH
                     ).apply {
-                        description = "来自伴侣的主动小纸条和关怀提醒"
+                        description = "秦彻的主动小纸条、见面与书房提醒"
                         enableVibration(true)
                     }
                 )
@@ -40,10 +42,10 @@ object NoteNotifier {
                 mgr.createNotificationChannel(
                     NotificationChannel(
                         CHANNEL_SERVICE,
-                        "后台接收小纸条",
+                        "归处后台接收",
                         NotificationManager.IMPORTANCE_MIN
                     ).apply {
-                        description = "保持轻量接收小纸条通知"
+                        description = "保持轻量接收小纸条与家园提醒"
                         setShowBadge(false)
                     }
                 )
@@ -56,16 +58,56 @@ object NoteNotifier {
         val key = "${note.updatedAt}|${note.message.take(32)}"
         val lastKey = config.lastNotifiedNoteKey
         if (key == lastKey) return
+        // First time seeing a note ever: save it silently so opening app doesn't spam an old note
         if (lastKey.isBlank()) {
             config.lastNotifiedNoteKey = key
             return
         }
         config.lastNotifiedNoteKey = key
+
         val sender = config.companionName.ifBlank { "秦彻" }
-        showNoteNotification(context, "$sender · 小纸条", note.message, key.hashCode())
+        val notifId = NOTE_NOTIFICATION_SYLUS_ID
+        val bodyText = if (config.privacyLockscreenNotifications) {
+            "${sender}留了一张新小纸条 · 点击查看"
+        } else {
+            note.message
+        }
+        showNotification(
+            context = context,
+            notifId = notifId,
+            title = "$sender · 小纸条",
+            body = bodyText,
+            deepLink = "guichu://home"
+        )
     }
 
-    private fun showNoteNotification(context: Context, title: String, body: String, notifSuffix: Int) {
+    fun notifyStudyUpdate(context: Context, config: ConfigStore, sectionLabel: String = "书房") {
+        if (!config.noteNotificationsEnabled) return
+        showNotification(
+            context = context,
+            notifId = STUDY_NOTIFICATION_ID,
+            title = "归处 · $sectionLabel",
+            body = "书房有新的更新 · 点击查看",
+            deepLink = "guichu://study"
+        )
+    }
+
+    fun clearAllNoteNotifications(context: Context) {
+        try {
+            val mgr = NotificationManagerCompat.from(context)
+            mgr.cancel(NOTE_NOTIFICATION_SYLUS_ID)
+            mgr.cancel(NOTE_NOTIFICATION_CALEB_ID)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun showNotification(
+        context: Context,
+        notifId: Int,
+        title: String,
+        body: String,
+        deepLink: String
+    ) {
         ensureChannels(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -75,9 +117,12 @@ object NoteNotifier {
         }
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(AppRouter.EXTRA_DEEP_LINK, deepLink)
         }
         val pending = PendingIntent.getActivity(
-            context, 0, openIntent,
+            context,
+            notifId,
+            openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notif = NotificationCompat.Builder(context, CHANNEL_NOTES)
@@ -85,13 +130,13 @@ object NoteNotifier {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
         try {
-            NotificationManagerCompat.from(context)
-                .notify(NOTE_NOTIFICATION_BASE_ID + (notifSuffix and 0xFF), notif)
+            NotificationManagerCompat.from(context).notify(notifId, notif)
         } catch (_: SecurityException) {
         }
     }

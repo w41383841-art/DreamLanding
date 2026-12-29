@@ -109,10 +109,32 @@ object DeviceTelemetry {
     }
 
     /**
-     * Privacy-first: computes home/away distance locally on the phone.
-     * Only coarse coordinates rounded to 2 decimal places (~1km) are returned for weather.
+     * Privacy-first: computes home/work/away distance locally on the phone.
+     * In manual HOME/WORK modes, skips GPS completely (saves battery & prevents drift)
+     * and reports calibrated fence semantics + coarse coordinates.
      */
     suspend fun resolveCurrentPlace(context: Context, config: ConfigStore): ResolvedPlace {
+        when (config.manualPlaceMode) {
+            com.dreamlanding.android.data.ManualPlaceMode.HOME -> {
+                return ResolvedPlace(
+                    placeName = config.defaultPlaceName.ifBlank { "家" },
+                    isHome = true,
+                    latApprox = config.homeLat?.let { roundApprox(it) },
+                    lonApprox = config.homeLon?.let { roundApprox(it) },
+                    distanceFromHomeMeters = 0
+                )
+            }
+            com.dreamlanding.android.data.ManualPlaceMode.WORK -> {
+                return ResolvedPlace(
+                    placeName = config.workPlaceName.ifBlank { "单位" },
+                    isHome = false,
+                    latApprox = config.workLat?.let { roundApprox(it) },
+                    lonApprox = config.workLon?.let { roundApprox(it) }
+                )
+            }
+            com.dreamlanding.android.data.ManualPlaceMode.AUTO -> Unit
+        }
+
         val loc = getFreshLocation(context)
         if (loc == null) {
             return ResolvedPlace(
@@ -127,25 +149,45 @@ object DeviceTelemetry {
         val lonApprox = roundApprox(loc.longitude)
         val homeLat = config.homeLat
         val homeLon = config.homeLon
+        val workLat = config.workLat
+        val workLon = config.workLon
 
+        var homeDist: Int? = null
         if (homeLat != null && homeLon != null) {
             val dist = distanceMeters(loc.latitude, loc.longitude, homeLat, homeLon).toInt()
+            homeDist = dist
             if (dist <= config.homeRadiusMeters.toInt()) {
                 return ResolvedPlace(
-                    placeName = "家",
+                    placeName = config.defaultPlaceName.ifBlank { "家" },
                     isHome = true,
                     latApprox = latApprox,
                     lonApprox = lonApprox,
                     distanceFromHomeMeters = dist
                 )
             }
+        }
+
+        if (workLat != null && workLon != null) {
+            val workDist = distanceMeters(loc.latitude, loc.longitude, workLat, workLon).toInt()
+            if (workDist <= config.workRadiusMeters.toInt()) {
+                return ResolvedPlace(
+                    placeName = config.workPlaceName.ifBlank { "单位" },
+                    isHome = false,
+                    latApprox = latApprox,
+                    lonApprox = lonApprox,
+                    distanceFromHomeMeters = homeDist
+                )
+            }
+        }
+
+        if (homeLat != null && homeLon != null) {
             val label = reverseGeocodeShort(context, loc.latitude, loc.longitude) ?: "外出"
             return ResolvedPlace(
                 placeName = label,
                 isHome = false,
                 latApprox = latApprox,
                 lonApprox = lonApprox,
-                distanceFromHomeMeters = dist
+                distanceFromHomeMeters = homeDist
             )
         }
 

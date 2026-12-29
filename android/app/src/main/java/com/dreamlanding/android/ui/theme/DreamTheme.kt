@@ -13,6 +13,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -40,6 +41,15 @@ val PastelWarmGoldStripe = Color(0xFFEBDDC6)
 val PastelRose = Color(0xFFF4E4E5)       // 浅绯粉（待办）
 val PastelRoseStripe = Color(0xFFEAD4D6)
 
+// 夏以昼风格（暖杏橙 × 晴雾蓝，和暖亚麻纸手账融为一体）
+val PastelApricot = Color(0xFFFAECDF)    // 柔杏橙
+val PastelApricotStripe = Color(0xFFF1DAC4)
+val PastelSkyBlue = Color(0xFFE6EFF7)    // 晴雾蓝
+val PastelSkyBlueStripe = Color(0xFFD5E4F0)
+val CalebOrange = Color(0xFFD4783F)      // 夏以昼暖橙点缀
+val CalebBlueDark = Color(0xFF3A6A90)    // 夏以昼晴蓝按钮
+val CalebBlueSoft = Color(0xFF6B96BA)
+
 data class CharacterPalette(
     val id: String,
     val displayName: String,
@@ -54,20 +64,35 @@ data class CharacterPalette(
     val noteStripe: Color
 )
 
-@Suppress("UNUSED_PARAMETER")
-fun paletteForAgent(agentId: String): CharacterPalette = CharacterPalette(
-    id = "sylus",
-    displayName = "秦彻",
-    shortName = "彻",
-    accent = AccentCrimson,
-    accentDark = AccentCrimsonDark,
-    secondary = AccentAmber,
-    heroBase = PastelMistBlue,
-    heroStripe = PastelMistBlueStripe,
-    heroBorder = Color(0x206E8090),
-    noteBase = PastelRose,
-    noteStripe = PastelRoseStripe
-)
+fun paletteForAgent(agentId: String): CharacterPalette = if (agentId == "caleb") {
+    CharacterPalette(
+        id = "caleb",
+        displayName = "夏以昼",
+        shortName = "昼",
+        accent = CalebOrange,
+        accentDark = CalebBlueDark,
+        secondary = CalebBlueSoft,
+        heroBase = PastelApricot,
+        heroStripe = PastelApricotStripe,
+        heroBorder = Color(0x28D4783F),
+        noteBase = PastelSkyBlue,
+        noteStripe = PastelSkyBlueStripe
+    )
+} else {
+    CharacterPalette(
+        id = "sylus",
+        displayName = "秦彻",
+        shortName = "彻",
+        accent = AccentCrimson,
+        accentDark = AccentCrimsonDark,
+        secondary = AccentAmber,
+        heroBase = PastelMistBlue,
+        heroStripe = PastelMistBlueStripe,
+        heroBorder = Color(0x206E8090),
+        noteBase = PastelRose,
+        noteStripe = PastelRoseStripe
+    )
+}
 
 private val DreamColorScheme = lightColorScheme(
     primary = AccentCrimson,
@@ -99,7 +124,7 @@ fun PastelStripedCard(
     modifier: Modifier = Modifier,
     baseColor: Color = CardSurface,
     stripeColor: Color = Color(0x0D000000),
-    borderColor: Color = Color(0x182B2224),
+    borderColor: Color = Color(0x162B2224),
     cornerRadius: Dp = 22.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
@@ -107,11 +132,17 @@ fun PastelStripedCard(
     val shape = RoundedCornerShape(cornerRadius)
     Surface(
         modifier = modifier
+            .shadow(
+                elevation = 8.dp,
+                shape = shape,
+                ambientColor = Color(0x284A3828),
+                spotColor = Color(0x202B2224)
+            )
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
         color = baseColor,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(0.8.dp, borderColor),
         shadowElevation = 0.dp
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {

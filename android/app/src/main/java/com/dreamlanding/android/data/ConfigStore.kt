@@ -4,6 +4,17 @@ import android.content.Context
 import android.content.SharedPreferences
 import java.util.UUID
 
+enum class ManualPlaceMode(val key: String, val label: String) {
+    AUTO("auto", "自动"),
+    HOME("home", "在家"),
+    WORK("work", "单位");
+
+    companion object {
+        fun fromKey(raw: String?): ManualPlaceMode =
+            entries.firstOrNull { it.key.equals(raw, ignoreCase = true) } ?: AUTO
+    }
+}
+
 class ConfigStore(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("dreamlanding_prefs", Context.MODE_PRIVATE)
@@ -11,6 +22,10 @@ class ConfigStore(context: Context) {
     var serverUrl: String
         get() = prefs.getString("server_url", "")?.trim()?.trimEnd('/') ?: ""
         set(value) = prefs.edit().putString("server_url", value.trim().trimEnd('/')).apply()
+
+    var homelandUrl: String
+        get() = prefs.getString("homeland_url", "")?.trim()?.trimEnd('/') ?: ""
+        set(value) = prefs.edit().putString("homeland_url", value.trim().trimEnd('/')).apply()
 
     var bearerToken: String
         get() = prefs.getString("bearer_token", "")?.trim() ?: ""
@@ -51,11 +66,11 @@ class ConfigStore(context: Context) {
         set(value) = prefs.edit().putString("default_place_name", value.ifBlank { "家" }).apply()
 
     var defaultCycleDays: Int
-        get() = prefs.getInt("default_cycle_days", 28).coerceIn(15, 60)
+        get() = prefs.getInt("default_cycle_days", 26).coerceIn(15, 60)
         set(value) = prefs.edit().putInt("default_cycle_days", value.coerceIn(15, 60)).apply()
 
     var defaultPeriodDays: Int
-        get() = prefs.getInt("default_period_days", 5).coerceIn(1, 14)
+        get() = prefs.getInt("default_period_days", 4).coerceIn(1, 14)
         set(value) = prefs.edit().putInt("default_period_days", value.coerceIn(1, 14)).apply()
 
     var showOvulation: Boolean
@@ -80,6 +95,62 @@ class ConfigStore(context: Context) {
         get() = prefs.getFloat("home_radius_m", 250f).toDouble()
         set(value) = prefs.edit().putFloat("home_radius_m", value.toFloat().coerceIn(80f, 1500f)).apply()
 
+    var workPlaceName: String
+        get() = prefs.getString("work_place_name", "单位") ?: "单位"
+        set(value) = prefs.edit().putString("work_place_name", value.ifBlank { "单位" }).apply()
+
+    var workLat: Double?
+        get() = if (prefs.contains("work_lat")) prefs.getFloat("work_lat", 0f).toDouble() else null
+        set(value) {
+            if (value == null) prefs.edit().remove("work_lat").apply()
+            else prefs.edit().putFloat("work_lat", value.toFloat()).apply()
+        }
+
+    var workLon: Double?
+        get() = if (prefs.contains("work_lon")) prefs.getFloat("work_lon", 0f).toDouble() else null
+        set(value) {
+            if (value == null) prefs.edit().remove("work_lon").apply()
+            else prefs.edit().putFloat("work_lon", value.toFloat()).apply()
+        }
+
+    var workRadiusMeters: Double
+        get() = prefs.getFloat("work_radius_m", 300f).toDouble()
+        set(value) = prefs.edit().putFloat("work_radius_m", value.toFloat().coerceIn(80f, 1500f)).apply()
+
+    var manualPlaceMode: ManualPlaceMode
+        get() = ManualPlaceMode.fromKey(prefs.getString("dl_manual_place_mode", ManualPlaceMode.AUTO.key))
+        set(value) = prefs.edit().putString("dl_manual_place_mode", value.key).apply()
+
+    var privacyLockscreenNotifications: Boolean
+        get() = prefs.getBoolean("privacy_lockscreen_notifications", true)
+        set(value) = prefs.edit().putBoolean("privacy_lockscreen_notifications", value).apply()
+
+    // Study reader preferences & reading progress
+    var studyFontSizeSp: Int
+        get() = prefs.getInt("study_font_size_sp", 16).coerceIn(13, 24)
+        set(value) = prefs.edit().putInt("study_font_size_sp", value.coerceIn(13, 24)).apply()
+
+    var studyDarkMode: Boolean
+        get() = prefs.getBoolean("study_dark_mode", false)
+        set(value) = prefs.edit().putBoolean("study_dark_mode", value).apply()
+
+    var meetDarkMode: Boolean
+        get() = prefs.getBoolean("meet_dark_mode", true)
+        set(value) = prefs.edit().putBoolean("meet_dark_mode", value).apply()
+
+    fun saveStudyScroll(charId: String, sectionId: String, rel: String, scrollPx: Int) {
+        prefs.edit().putInt("study_scroll_${charId}_${sectionId}_${rel.hashCode()}", scrollPx).apply()
+        prefs.edit().putString("study_last_rel_${charId}_${sectionId}", rel).apply()
+    }
+
+    fun getStudyScroll(charId: String, sectionId: String, rel: String): Int {
+        return prefs.getInt("study_scroll_${charId}_${sectionId}_${rel.hashCode()}", 0)
+    }
+
+    fun getLastStudyRel(charId: String, sectionId: String): String? {
+        return prefs.getString("study_last_rel_${charId}_${sectionId}", null)
+    }
+
     var lastReportAtMs: Long
         get() = prefs.getLong("last_report_at_ms", 0L)
         set(value) = prefs.edit().putLong("last_report_at_ms", value).apply()
@@ -97,8 +168,9 @@ class ConfigStore(context: Context) {
         prefs.edit().putStringSet("scanned_sms_ids", merged).apply()
     }
 
+    // Cached values for offline display & home screen widget
     var cachedNote: String
-        get() = prefs.getString("cached_note", "还没有新小纸条，打开 App 填好服务端地址和 Token 后刷新") ?: ""
+        get() = prefs.getString("cached_note", "还没有新小纸条，打开 App 点刷新看看") ?: ""
         set(value) = prefs.edit().putString("cached_note", value).apply()
 
     var cachedParcelsCount: Int

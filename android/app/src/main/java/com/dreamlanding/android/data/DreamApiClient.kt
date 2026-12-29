@@ -12,7 +12,10 @@ import java.net.URL
 import java.time.Instant
 import java.util.UUID
 
-class DreamApiClient(private val config: ConfigStore) {
+class DreamApiClient(
+    private val config: ConfigStore,
+    private val cache: LocalCacheStore? = null
+) {
 
     private fun request(
         method: String,
@@ -63,8 +66,29 @@ class DreamApiClient(private val config: ConfigStore) {
         res.optString("status") == "ok"
     }
 
+    fun loadCachedSummary(): SummaryState? {
+        val json = cache?.readObject(LocalCacheStore.KEY_SUMMARY) ?: return null
+        return try {
+            parseSummaryJson(json)
+        } catch (_: Exception) {
+            cache?.delete(LocalCacheStore.KEY_SUMMARY)
+            null
+        }
+    }
+
     suspend fun fetchSummary(): SummaryState = withContext(Dispatchers.IO) {
         val json = request("GET", "/api/state/summary")
+        cache?.writeObject(LocalCacheStore.KEY_SUMMARY, json)
+        val state = parseSummaryJson(json)
+        config.cachedNote = state.note?.message ?: "暂时还没有新小纸条"
+        config.cachedParcelsCount = state.pendingParcelsCount
+        config.cachedTodosCount = state.pendingTodosCount
+        config.cachedSleepLabel = state.sleepStatus?.displayLabel() ?: "清醒"
+        config.lastUpdatedText = state.updatedAt
+        state
+    }
+
+    private fun parseSummaryJson(json: JSONObject): SummaryState {
         val noteObj = json.optJSONObject("companion_note")
         val note = if (noteObj != null && noteObj.optString("message").isNotBlank()) {
             CompanionNote(
@@ -94,7 +118,7 @@ class DreamApiClient(private val config: ConfigStore) {
                         MailboxNote(
                             id = m.optInt("id"),
                             message = m.optString("message"),
-                            agentId = m.optString("agent_id", "sylus"),
+                            agentId = m.optString("agent_id", "caleb"),
                             isRead = m.optInt("is_read", 0) == 1 || m.optBoolean("is_read", false),
                             createdAt = m.optString("created_at")
                         )
@@ -166,6 +190,73 @@ class DreamApiClient(private val config: ConfigStore) {
         val sleepSigVal = signals?.optJSONObject("health.sleep")?.optJSONObject("value")
         val sleepHours = if (sleepSigVal != null && sleepSigVal.has("hours") && !sleepSigVal.isNull("hours")) sleepSigVal.optDouble("hours") else null
 
+        val miObj = json.optJSONObject("mi_health")
+        val miHealth = miObj?.let { mh ->
+            val actObj = mh.optJSONObject("activity")
+            val miAct = actObj?.takeIf { it.has("steps") && !it.isNull("steps") }?.let { a ->
+                MiActivity(
+                    date = a.optString("date"),
+                    steps = a.optInt("steps"),
+                    distanceMeters = if (a.has("distance_m") && !a.isNull("distance_m")) a.optDouble("distance_m") else null,
+                    activeKcal = if (a.has("active_kcal") && !a.isNull("active_kcal")) a.optDouble("active_kcal") else null
+                )
+            }
+            val hrObj = mh.optJSONObject("heart_rate")
+            val miHr = hrObj?.takeIf { it.has("latest_bpm") && !it.isNull("latest_bpm") }?.let { h ->
+                val sArr = h.optJSONArray("samples")
+                val samples = buildList {
+                    if (sArr != null) {
+                        for (i in 0 until sArr.length()) {
+                            val pt = sArr.optJSONObject(i) ?: continue
+                            if (pt.has("bpm") && !pt.isNull("bpm")) {
+                                add(HeartRateSample(pt.optString("t"), pt.optInt("bpm")))
+                            }
+                        }
+                    }
+                }
+                MiHeartRate(
+                    latestBpm = h.optInt("latest_bpm"),
+                    latestHm = h.optString("latest_hm"),
+                    restingBpm = if (h.has("resting_bpm") && !h.isNull("resting_bpm")) h.optInt("resting_bpm") else null,
+                    minBpm = if (h.has("min_bpm") && !h.isNull("min_bpm")) h.optInt("min_bpm") else null,
+                    maxBpm = if (h.has("max_bpm") && !h.isNull("max_bpm")) h.optInt("max_bpm") else null,
+                    samples = samples
+                )
+            }
+            val slpObj = mh.optJSONObject("sleep")
+            val mainObj = slpObj?.optJSONObject("main")
+            val miMain = mainObj?.takeIf { it.has("duration_minutes") && !it.isNull("duration_minutes") }?.let { s ->
+                MiSleepMain(
+                    startHm = s.optString("start_hm"),
+                    endHm = s.optString("end_hm"),
+                    durationMinutes = s.optInt("duration_minutes"),
+                    hours = s.optDouble("hours"),
+                    deepMinutes = s.optInt("deep_minutes", 0),
+                    lightMinutes = s.optInt("light_minutes", 0),
+                    remMinutes = s.optInt("rem_minutes", 0),
+                    awakeMinutes = s.optInt("awake_minutes", 0)
+                )
+            }
+            val napObj = slpObj?.optJSONObject("nap")
+            val miNap = napObj?.takeIf { it.has("duration_minutes") && !it.isNull("duration_minutes") }?.let { n ->
+                MiSleepNap(
+                    startHm = n.optString("start_hm"),
+                    endHm = n.optString("end_hm"),
+                    durationMinutes = n.optInt("duration_minutes")
+                )
+            }
+            if (miAct != null || miHr != null || miMain != null || miNap != null) {
+                MiHealth(
+                    device = mh.optString("device", "小米手环 9 Pro"),
+                    syncedAt = mh.optString("synced_at"),
+                    activity = miAct,
+                    heartRate = miHr,
+                    sleepMain = miMain,
+                    sleepNap = miNap
+                )
+            } else null
+        }
+
         val state = SummaryState(
             updatedAt = json.optString("updated_at"),
             chibiPose = json.optString("chibi_pose", "waiting"),
@@ -182,21 +273,17 @@ class DreamApiClient(private val config: ConfigStore) {
             predictedNextPeriod = periodPred,
             latestPeriodDate = latestPeriod,
             batteryPercent = batteryPct,
-            steps = steps,
-            heartRate = hr,
-            sleepHours = sleepHours,
+            steps = miHealth?.activity?.steps ?: steps,
+            heartRate = miHealth?.heartRate?.latestBpm ?: hr,
+            sleepHours = miHealth?.sleepMain?.hours ?: sleepHours,
             homeLine = homeLine,
             duty = duty,
             mailboxUnreadCount = mailboxUnread,
-            mailboxPreview = mailboxPreview
+            mailboxPreview = mailboxPreview,
+            miHealth = miHealth
         )
 
-        config.cachedNote = state.note?.message ?: "暂时还没有新小纸条"
-        config.cachedParcelsCount = state.pendingParcelsCount
-        config.cachedTodosCount = state.pendingTodosCount
-        config.cachedSleepLabel = state.sleepStatus?.displayLabel() ?: "清醒"
-        config.lastUpdatedText = state.updatedAt
-        state
+        return state
     }
 
     suspend fun setDutyOverride(agentId: String?): DutyState = withContext(Dispatchers.IO) {
@@ -221,7 +308,7 @@ class DreamApiClient(private val config: ConfigStore) {
                     MailboxNote(
                         id = m.optInt("id"),
                         message = m.optString("message"),
-                        agentId = m.optString("agent_id", "sylus"),
+                        agentId = m.optString("agent_id", "caleb"),
                         isRead = m.optInt("is_read", 0) == 1 || m.optBoolean("is_read", false),
                         createdAt = m.optString("created_at")
                     )

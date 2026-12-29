@@ -56,6 +56,7 @@ fun LifeScreen(config: ConfigStore, api: DreamApiClient) {
     var statusMsg by remember { mutableStateOf("") }
 
     var sleep by remember { mutableStateOf<SleepStatus?>(null) }
+    var miHealth by remember { mutableStateOf<MiHealth?>(null) }
     var healthSnap by remember { mutableStateOf(HealthSnapshot()) }
     var periods by remember { mutableStateOf<List<PeriodItem>>(emptyList()) }
     var periodSummary by remember { mutableStateOf<PeriodSummary?>(null) }
@@ -85,7 +86,9 @@ fun LifeScreen(config: ConfigStore, api: DreamApiClient) {
         scope.launch {
             try {
                 healthSnap = HealthConnectReader.readLatest(context)
-                sleep = api.fetchSleepStatus()
+                val sum = runCatching { api.fetchSummary() }.getOrNull()
+                miHealth = sum?.miHealth
+                sleep = sum?.sleepStatus ?: api.fetchSleepStatus()
                 val (pList, pSum) = api.fetchPeriods()
                 periods = pList
                 periodSummary = pSum
@@ -196,17 +199,24 @@ fun LifeScreen(config: ConfigStore, api: DreamApiClient) {
             }
         }
 
-        // Top live health snapshot bar
+        // Top live health snapshot bar (prefer Mi Band 9 Pro cloud data)
         PastelStripedCard(baseColor = PastelMistBlue, stripeColor = PastelMistBlueStripe) {
+            val topSteps = miHealth?.activity?.steps ?: healthSnap.steps
+            val topHr = miHealth?.heartRate?.latestBpm ?: healthSnap.heartRate
+            val topHrHm = miHealth?.heartRate?.latestHm.orEmpty()
+            val topSleepH = miHealth?.sleepMain?.hours ?: healthSnap.sleepHours
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                HealthMetric("今日步数", healthSnap.steps?.toString() ?: "—")
-                HealthMetric("最近心率", healthSnap.heartRate?.let { "$it bpm" } ?: "—")
-                HealthMetric("昨晚睡眠", healthSnap.sleepHours?.let { "${it}h" } ?: (sleep?.displayLabel() ?: "—"))
+                HealthMetric("今日活动", topSteps?.let { "$it 步" } ?: "—")
+                HealthMetric(
+                    if (topHrHm.isNotBlank()) "心率 $topHrHm" else "最近心率",
+                    topHr?.let { "$it bpm" } ?: "—"
+                )
+                HealthMetric("昨晚睡眠", topSleepH?.let { "${it}h" } ?: (sleep?.displayLabel() ?: "—"))
             }
         }
 
@@ -222,15 +232,93 @@ fun LifeScreen(config: ConfigStore, api: DreamApiClient) {
 
         when (subTab) {
             0 -> {
+                val miSlp = miHealth?.sleepMain
+                val miNap = miHealth?.sleepNap
+                val miHr = miHealth?.heartRate
+                val miAct = miHealth?.activity
+
+                if (miSlp != null) {
+                    PastelStripedCard(baseColor = PastelMistBlue, stripeColor = PastelMistBlueStripe) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "昨晚睡眠 · ${miSlp.hours} 小时",
+                                    color = TextPrimary,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.85f)) {
+                                    Text(
+                                        miHealth?.device?.ifBlank { "手环实测" } ?: "手环实测",
+                                        color = TextMuted,
+                                        fontSize = 10.sp,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                "入睡 ${miSlp.startHm} → 起床 ${miSlp.endHm}",
+                                color = TextMuted,
+                                fontSize = 13.sp
+                            )
+                            val totalStages = (miSlp.deepMinutes + miSlp.lightMinutes + miSlp.remMinutes).coerceAtLeast(1)
+                            val deepW = (miSlp.deepMinutes.toFloat() / totalStages).coerceAtLeast(0f)
+                            val lightW = (miSlp.lightMinutes.toFloat() / totalStages).coerceAtLeast(0f)
+                            val remW = (miSlp.remMinutes.toFloat() / totalStages).coerceAtLeast(0f)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0xFFE6ECF5))
+                            ) {
+                                if (deepW > 0f) Box(Modifier.weight(deepW).fillMaxHeight().background(Color(0xFF5D6EA3)))
+                                if (lightW > 0f) Box(Modifier.weight(lightW).fillMaxHeight().background(Color(0xFF9EB4D8)))
+                                if (remW > 0f) Box(Modifier.weight(remW).fillMaxHeight().background(Color(0xFFC5A8D9)))
+                            }
+                            val stageParts = buildList {
+                                if (miSlp.deepMinutes > 0) add("深睡 ${String.format("%.1f", miSlp.deepMinutes / 60.0)}h")
+                                if (miSlp.lightMinutes > 0) add("浅睡 ${String.format("%.1f", miSlp.lightMinutes / 60.0)}h")
+                                if (miSlp.remMinutes > 0) add("REM ${String.format("%.1f", miSlp.remMinutes / 60.0)}h")
+                            }
+                            if (stageParts.isNotEmpty()) {
+                                Text(stageParts.joinToString(" · "), color = TextMuted, fontSize = 12.sp)
+                            }
+                            if (miNap != null) {
+                                Text(
+                                    "今日午睡：${miNap.durationMinutes} 分钟（${miNap.startHm} → ${miNap.endHm}）",
+                                    color = TextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            val extraBits = buildList {
+                                if (miHr?.minBpm != null && miHr.maxBpm != null) {
+                                    add("心率今日 ${miHr.minBpm}~${miHr.maxBpm} bpm" + (miHr.restingBpm?.let { "（静息 $it）" } ?: ""))
+                                }
+                                if (miAct?.distanceMeters != null || miAct?.activeKcal != null) {
+                                    val km = miAct.distanceMeters?.let { String.format("%.1fkm", it / 1000.0) }
+                                    val kc = miAct.activeKcal?.let { "${it.toInt()}千卡" }
+                                    add("活动 " + listOfNotNull(km, kc).joinToString(" / "))
+                                }
+                            }
+                            if (extraBits.isNotEmpty()) {
+                                Text(extraBits.joinToString(" · "), color = TextMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+
                 PastelStripedCard(baseColor = PastelMistBlue, stripeColor = PastelMistBlueStripe) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            "当前状态：${sleep?.displayLabel() ?: config.cachedSleepLabel}",
+                            "手机当前状态：${sleep?.displayLabel() ?: config.cachedSleepLabel}",
                             color = TextPrimary,
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        if (!sleep?.summaryLine.isNullOrBlank()) {
+                        if (miSlp == null && !sleep?.summaryLine.isNullOrBlank()) {
                             Text(sleep!!.summaryLine, color = TextMuted, fontSize = 13.sp)
                         }
                         Text(
